@@ -24,6 +24,11 @@ from reportlab.platypus import (
 from reportlab.platypus.tableofcontents import TableOfContents
 from reportlab.pdfgen import canvas as _canvas
 
+if __package__:
+    from .back_cover import draw_standalone_back_cover
+else:
+    from back_cover import draw_standalone_back_cover
+
 ROOT = Path(__file__).resolve().parent.parent
 BOOK = ROOT / "book"
 DIST = BOOK / "dist"
@@ -770,7 +775,11 @@ def _reshape_arabic(text: str) -> str:
 
 def _bidi_line(reshaped_line: str) -> str:
     from bidi.algorithm import get_display
-    visual = get_display(reshaped_line, base_dir="R")
+    # The bundled python-bidi predates Unicode isolate support (it rejects
+    # LRI/PDI), so degrade our source isolates to LRM marks: the embedded
+    # phrase stays left-to-right and the surrounding Arabic is unaffected.
+    prepared = reshaped_line.replace("\u2066", "\u200e").replace("\u2069", "\u200e")
+    visual = get_display(prepared, base_dir="R")
     cleaned = _BIDI_STRIP_RE.sub("", visual)
     return re.sub(r" {2,}", " ", cleaned).strip(" ")
 
@@ -1087,6 +1096,11 @@ def page_furniture(c: _canvas.Canvas, doc) -> None:
     if codes:
         draw_country_row(c, codes, 0.65 * inch, 0.40 * inch,
                          size=6.3, flag_w=12.5, flag_h=8.2, sep="  ·  ")
+
+
+def back_cover_page(c: _canvas.Canvas, doc) -> None:
+    """The outside back cover, drawn full-bleed on the final leaf."""
+    draw_standalone_back_cover(c)
 
 
 def draw_wheel(c: _canvas.Canvas, cx: float, cy: float, r: float) -> None:
@@ -1693,7 +1707,7 @@ def story() -> list:
         (p for p in (BOOK / "chapters").glob("ch*.md") if ".tmp" not in p.name),
         key=_natural_key,
     )
-    for path in chapters:
+    for index, path in enumerate(chapters):
         meta, body = parse_front_matter(path.read_text(encoding="utf-8-sig"))
         num = int(meta.get("number", 1))
         title = meta.get("title", path.stem)
@@ -1701,7 +1715,17 @@ def story() -> list:
         heading = chapter_heading(num, title, part)
         blocks = markdown_blocks(body)
         s += heading + render_blocks(blocks)
-        s.append(PageBreak())
+        if index < len(chapters) - 1:
+            s.append(PageBreak())
+
+    # Two blank pages close the book block (keeping the interior a multiple
+    # of four pages for signatures), then the outside back cover.
+    s.append(NextPageTemplate("blank"))
+    s.append(PageBreak())
+    s.append(PageBreak())
+    s.append(NextPageTemplate("backcover"))
+    s.append(PageBreak())
+    s.append(Spacer(1, 1))
     return s
 
 
@@ -1719,6 +1743,8 @@ def main() -> None:
         PageTemplate(id="cover", frames=[frame], onPage=cover),
         PageTemplate(id="plain", frames=[frame], onPage=page_background, onPageEnd=page_furniture),
         PageTemplate(id="body", frames=[frame], onPage=page_background, onPageEnd=page_furniture),
+        PageTemplate(id="blank", frames=[frame], onPage=page_background),
+        PageTemplate(id="backcover", frames=[frame], onPage=back_cover_page),
     ])
     doc.multiBuild(story())
     print(f"Built {out}")
