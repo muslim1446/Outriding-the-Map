@@ -43,4 +43,4 @@ for p in sorted(CHAPTERS.glob("ch*.md")):
     if issues:
         print(p.name)
         for issue in issues:
-            print("   ", issue)
+            print("   ", issue.encode("ascii", "backslashreplace").decode())
