@@ -269,9 +269,10 @@ def pack(seed: int = 11, target: float = 0.78) -> tuple[list[dict], float]:
     placed: list[dict] = []
     area = 0.0
 
-    # Placement field, inset so glyphs never fall off the trim.
-    left, right = CLOUD_LEFT + 6, CLOUD_RIGHT - 6
-    bottom, top = CLOUD_BOTTOM + 5, CLOUD_TOP - 5
+    # Placement field, inset so glyphs stay inside the 0.25 in print-safe
+    # zone and survive trim tolerance / printer overscan.
+    left, right = CLOUD_LEFT + 18, CLOUD_RIGHT - 18
+    bottom, top = CLOUD_BOTTOM + 18, CLOUD_TOP - 18
 
     anchors = []
     step = 13
@@ -471,7 +472,7 @@ def draw_back_cover(c: _canvas.Canvas, placed: list[dict]) -> None:
     # Title line at the bottom of the band.
     c.setFillColor(INK)
     c.setFont(F_BODY or "Times-Roman", 7)
-    c.drawCentredString(PAGE_W / 2, 18,
+    c.drawCentredString(PAGE_W / 2, 24,
                         "OUTRIDING THE MAP   ·   ETHELRED FERNSBY   ·   UNITED KINGDOM")
 
 

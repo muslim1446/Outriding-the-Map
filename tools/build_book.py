@@ -620,24 +620,24 @@ class JourneyLine(Flowable):
 
 styles = {
     "body": ParagraphStyle(
-        "body", fontName=BODY, fontSize=10, leading=15,
-        alignment=TA_LEFT, firstLineIndent=0, spaceAfter=7.5,
+        "body", fontName=BODY, fontSize=10, leading=14,
+        alignment=TA_LEFT, firstLineIndent=0, spaceAfter=6.5,
         textColor=INK,
     ),
     "first": ParagraphStyle(
-        "first", parent=None, fontName=BODY, fontSize=10, leading=15,
-        autoLeading="max", alignment=TA_LEFT, spaceAfter=10.5, textColor=INK,
+        "first", parent=None, fontName=BODY, fontSize=10, leading=14,
+        autoLeading="max", alignment=TA_LEFT, spaceAfter=8.5, textColor=INK,
     ),
     "quote": ParagraphStyle(
-        "quote", fontName=ITALIC, fontSize=9.8, leading=14.5,
+        "quote", fontName=ITALIC, fontSize=9.8, leading=13.5,
         leftIndent=18, rightIndent=18, textColor=INK, spaceBefore=4, spaceAfter=8,
     ),
     "malay": ParagraphStyle(
-        "malay", fontName=ITALIC, fontSize=9.4, leading=13.5,
+        "malay", fontName=ITALIC, fontSize=9.4, leading=12.8,
         leftIndent=12, rightIndent=12, textColor=INK, spaceAfter=2,
     ),
     "arabic": ParagraphStyle(
-        "arabic", fontName=ARABIC, fontSize=11, leading=18,
+        "arabic", fontName=ARABIC, fontSize=11, leading=16.8,
         alignment=TA_RIGHT, rightIndent=12, leftIndent=12, textColor=INK,
         spaceAfter=2,
     ),
@@ -690,7 +690,7 @@ styles = {
     ),
     "ornament": ParagraphStyle(
         "orn", fontName=BODY, fontSize=12, leading=16, alignment=TA_CENTER,
-        textColor=TOMATO, spaceAfter=18, keepWithNext=True,
+        textColor=TOMATO, spaceAfter=12, keepWithNext=True,
     ),
     "half": ParagraphStyle(
         "half", fontName=BOLD, fontSize=20, leading=24, alignment=TA_CENTER,
@@ -1546,7 +1546,7 @@ def chapter_heading(num: int, title: str, part: str, countries: tuple = ()) -> l
     part_p = Paragraph(prose(part.upper()), styles["part"]) if part else Spacer(1, 0)
     title_p = Paragraph(prose(title), styles["chapter_title"])
     journey = JourneyLine(tuple(countries) or CHAPTER_COUNTRIES.get(num, ()))
-    return [Spacer(1, 0.8 * inch), part_p, num_p, title_p, journey, ornament()]
+    return [Spacer(1, 0.55 * inch), part_p, num_p, title_p, journey, ornament()]
 
 
 def render_blocks(blocks: list, first_paragraph: bool = True) -> list:
@@ -1680,7 +1680,7 @@ def story() -> list:
         ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
     ]))
     toc.levelStyles = [ParagraphStyle(
-        name="TOC", fontName=BODY, fontSize=9.2, leading=13, textColor=INK,
+        name="TOC", fontName=BODY, fontSize=9.2, leading=12, textColor=INK,
         leftIndent=10, rightIndent=10,
     )]
     toc.dotsMinLevel = 0
