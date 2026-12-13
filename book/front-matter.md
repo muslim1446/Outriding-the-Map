@@ -6,13 +6,13 @@
 
 EN This is a true book, which is a coward's way of saying it is mostly true and entirely honest.
 
-MS Ini buku yang benar, iaitu cara pengecut cakap yang ia kebanyakannya benar dan sepenuhnya jujur.
+MS Ini buku yang benar, iaitu cara pengecut mengatakan bahawa ia kebanyakannya benar dan sepenuhnya jujur.
 
-AR هاد كتاب حقيقي، واللي هي طريقة الجبان ليقول إنه بأغلبه حقيقي وصادق بالكامل.
+AR هاد كتاب حقيقي، واللي هي طريقة الجبان لما يقول إنه بأغلبه حقيقي وصادق بالكامل.
 
 EN I am sixteen. I have been travelling by bicycle since I was six, when my father decided that the best way to educate an insufferable child was to make him small in front of a very large world. He did not say that. He said it would be fun. He is a teacher, so he lies in an educational way.
 
-MS Umur saya enam belas tahun. Saya dah mengembara dengan basikal sejak umur enam tahun, masa ayah saya memutuskan yang cara terbaik untuk mendidik budak yang menjengkelkan ialah dengan menjadikan dia kecil di depan dunia yang sangat besar. Dia tak cakap begitu. Dia cakap ia akan menyeronokkan. Dia seorang cikgu, jadi dia menipu dengan cara yang mendidik.
+MS Umur saya enam belas tahun. Saya dah mengembara dengan basikal sejak umur enam tahun, masa ayah saya memutuskan yang cara terbaik untuk mendidik budak yang menjengkelkan ialah menjadikan dia kecil di depan dunia yang sangat besar. Dia tak cakap begitu. Dia cakap ia akan menyeronokkan. Dia seorang cikgu, jadi dia menipu dengan cara yang mendidik.
 
 AR عمري ستعشر سنة. صار لي بسافر بالبسكليت من لما كان عمري ست سنين، لما قرر أبوي إنه أحسن طريقة ليعلّم ولد ما بينطاق هي إنه يخليه صغير قدام عالم كتير كبير. هو ما قال هيك. قال إنه رح يكون ممتع. هو أستاذ، لهيك بيكذب بطريقة تعليمية.
 
@@ -20,11 +20,11 @@ EN The notebooks are the spine of this. There are ninety-one of them, in a crate
 
 MS Buku-buku nota itu ialah tulang belakang semua ini. Ada sembilan puluh satu semuanya, dalam sebuah peti yang berbau getah dan hujan. Ada yang lencun kena air. Satu daripadanya ada tapak kaki ayam di kulitnya. Satu lagi dimakan separuh oleh kambing di Albania, dan saya simpan muka surat kambing itu sebab nampak tak sopan kalau buang hasil kerja orang yang tak dikenali.
 
-AR الدفاتر هي العمود الفقري لهاد الشي. في منهم واحد وتسعين، بصندوق ريحته مطاط ومطر. بعضهم غرقانين بالمي. واحد منهم عليه طبعة رجل جاجة عالغلاف. وواحد أكلت نصه عنزة بألبانيا، واحتفظت بصفحة العنزة لأنه بيبيّن قلة ذوق إني أرمي شغل حدا غريب.
+AR الدفاتر هي العمود الفقري لهاد الشي. في منهم واحد وتسعين، بصندوق ريحته مطاط ومطر. بعضهم غرقانين بالمي. واحد منهم عليه طبعة إجر جاجة عالغلاف. وواحد أكلت نصه عنزة بألبانيا، واحتفظت بصفحة العنزة لأنه بيبيّن قلة ذوق إني أرمي شغل حدا غريب.
 
 EN I have not cleaned up the boy in these pages. If he says something ugly, that is because he said it, and I was there. I have changed a few names. I have not changed the map. The map is the map.
 
-MS Saya tak perelokkan budak dalam halaman-halaman ini. Kalau dia cakap sesuatu yang buruk, itu sebab dia memang cakap begitu, dan saya ada di situ. Saya dah tukar beberapa nama. Saya tak tukar peta. Peta tetap peta.
+MS Saya tak memperelok budak dalam halaman-halaman ini. Kalau dia cakap sesuatu yang buruk, itu sebab dia memang cakap begitu, dan saya ada di situ. Saya dah tukar beberapa nama. Saya tak tukar peta. Peta tetap peta.
 
 AR أنا ما لمّعت الولد بهاي الصفحات. إذا بيقول شي بشع، فهاد لأنه قاله، وأنا كنت هناك. غيّرت كم اسم. ما غيّرت الخريطة. الخريطة هي الخريطة.
 

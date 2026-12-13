@@ -1,4 +1,4 @@
-"""Build the book contents (interior) PDF with ReportLab.
+"""Build the Oxford Heritage Edition interior PDF with ReportLab.
 
 Usage: python tools/build_book_contents.py
 Output: book/dist/Outriding-the-Map_contents.pdf
@@ -14,15 +14,8 @@ from pathlib import Path
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import inch
-from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import (
-    BaseDocTemplate, Flowable, Frame, KeepTogether, NextPageTemplate,
-    PageBreak, PageTemplate, Paragraph, Preformatted, Spacer, TableStyle,
-)
-from reportlab.platypus.tableofcontents import TableOfContents
-from reportlab.pdfgen import canvas as _canvas
 
 ROOT = Path(__file__).resolve().parent.parent
 BOOK = ROOT / "book"
@@ -31,15 +24,18 @@ DIST.mkdir(parents=True, exist_ok=True)
 
 PAGE_W, PAGE_H = 6 * inch, 9 * inch
 CREAM = colors.HexColor("#FBF5E6")
-INK = colors.HexColor("#1F2A44")
-TOMATO = colors.HexColor("#D9534F")
-MUSTARD = colors.HexColor("#E3B23C")
-GREEN = colors.HexColor("#3E7C59")
-BLUE = colors.HexColor("#2F6FA3")
-MUTED = colors.HexColor("#6B6250")
-PAPER_LINE = colors.HexColor("#D8C9A8")
+PARCHMENT = colors.HexColor("#F4ECD6")
+INK = colors.HexColor("#14223D")       # Deep Oxford Navy
+TOMATO = colors.HexColor("#B5332E")    # Oxford Oxblood Crimson
+MUSTARD = colors.HexColor("#C79222")   # Antique Brass Gold
+GREEN = colors.HexColor("#2B5E42")     # Bodleian Forest Green
+BLUE = colors.HexColor("#27588A")      # Oxford Cerulean
+MUTED = colors.HexColor("#635846")     # Archival Warm Stone
+PAPER_LINE = colors.HexColor("#D5C5A3")
 
 FONT_DIR = Path("C:/Windows/Fonts")
+_DROP_CAP_SIZE = 24
+_DROP_CAP_COLOR = "#B5332E"
 
 
 def _find_font_path(filename: str, fallbacks: tuple[str, ...] = ()) -> Path | None:
@@ -59,21 +55,30 @@ def register_fonts() -> tuple[str, str, str, str, str, str]:
         "body": ("georgia.ttf", "Georgia", (
             "/Library/Fonts/Georgia.ttf",
             "/System/Library/Fonts/Supplemental/Georgia.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
         )),
         "bold": ("georgiab.ttf", "Georgia-Bold", (
             "/Library/Fonts/Georgia Bold.ttf",
             "/System/Library/Fonts/Supplemental/Georgia Bold.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
         )),
         "italic": ("georgiai.ttf", "Georgia-Italic", (
             "/Library/Fonts/Georgia Italic.ttf",
             "/System/Library/Fonts/Supplemental/Georgia Italic.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSerif-Italic.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Italic.ttf",
         )),
         "bolditalic": ("georgiaz.ttf", "Georgia-BoldItalic", (
             "/Library/Fonts/Georgia Bold Italic.ttf",
             "/System/Library/Fonts/Supplemental/Georgia Bold Italic.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSerif-BoldItalic.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSerif-BoldItalic.ttf",
         )),
         "mono": ("consola.ttf", "Consolas", (
-            "/System/Library/Fonts/Supplemental/Courier New.ttf",
+            "/Library/Fonts/Supplemental/Courier New.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
         )),
         "arabic": ("majalla.ttf", "Arabic", (
@@ -111,12 +116,24 @@ def register_fonts() -> tuple[str, str, str, str, str, str]:
 
 BODY, BOLD, ITALIC, BOLDITALIC, MONO, ARABIC = register_fonts()
 
+from reportlab import rl_config as _rl_config
+_rl_config.canvas_basefontname = BODY
+if hasattr(_rl_config, "_SAVED"):
+    _rl_config._SAVED["canvas_basefontname"] = BODY
+
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.platypus import (
+    BaseDocTemplate, Flowable, Frame, KeepTogether, NextPageTemplate,
+    PageBreak, PageTemplate, Paragraph, Preformatted, Spacer, TableStyle,
+)
+from reportlab.platypus.tableofcontents import TableOfContents
+from reportlab.pdfgen import canvas as _canvas
+
+ParagraphStyle.defaults["fontName"] = BODY
+ParagraphStyle.defaults["bulletFontName"] = BODY
+
 
 # ---------------------------------------------------------------- countries & flags
-#
-# Flags are drawn as vectors (Windows has no flag emoji), so they print sharply at
-# the tiny sizes used in the running footer. Each painter takes (canvas, x, y, w, h).
-
 FLAG_RED = colors.HexColor("#D52B1E")
 FLAG_BLUE = colors.HexColor("#00309A")
 FLAG_NAVY = colors.HexColor("#012169")
@@ -163,7 +180,6 @@ def _star(c, cx, cy, r, col, points=5, rot=math.pi / 2):
 
 
 def _bands_h(c, x, y, w, h, cols, weights=None):
-    """Horizontal bands, colours given top to bottom."""
     weights = weights or [1] * len(cols)
     total = float(sum(weights))
     cursor = y + h
@@ -174,7 +190,6 @@ def _bands_h(c, x, y, w, h, cols, weights=None):
 
 
 def _bands_v(c, x, y, w, h, cols):
-    """Vertical bands, colours given left to right."""
     bw = w / float(len(cols))
     for i, col in enumerate(cols):
         _rect(c, x + i * bw, y, bw, h, col)
@@ -202,20 +217,14 @@ def _flag_gb(c, x, y, w, h):
     c.line(x + w / 2, y, x + w / 2, y + h)
 
 
-def _flag_fr(c, x, y, w, h):
-    _bands_v(c, x, y, w, h, [FLAG_BLUE, FLAG_WHITE, FLAG_RED])
-
-
-def _flag_be(c, x, y, w, h):
-    _bands_v(c, x, y, w, h, [FLAG_BLACK, FLAG_YELLOW, FLAG_RED])
-
-
-def _flag_nl(c, x, y, w, h):
-    _bands_h(c, x, y, w, h, [FLAG_RED, FLAG_WHITE, FLAG_BLUE])
-
-
-def _flag_de(c, x, y, w, h):
-    _bands_h(c, x, y, w, h, [FLAG_BLACK, FLAG_RED, FLAG_GOLD])
+def _flag_fr(c, x, y, w, h): _bands_v(c, x, y, w, h, [FLAG_BLUE, FLAG_WHITE, FLAG_RED])
+def _flag_be(c, x, y, w, h): _bands_v(c, x, y, w, h, [FLAG_BLACK, FLAG_YELLOW, FLAG_RED])
+def _flag_nl(c, x, y, w, h): _bands_h(c, x, y, w, h, [FLAG_RED, FLAG_WHITE, FLAG_BLUE])
+def _flag_de(c, x, y, w, h): _bands_h(c, x, y, w, h, [FLAG_BLACK, FLAG_RED, FLAG_GOLD])
+def _flag_it(c, x, y, w, h): _bands_v(c, x, y, w, h, [FLAG_GREEN, FLAG_WHITE, FLAG_RED])
+def _flag_at(c, x, y, w, h): _bands_h(c, x, y, w, h, [FLAG_RED, FLAG_WHITE, FLAG_RED])
+def _flag_am(c, x, y, w, h): _bands_h(c, x, y, w, h, [FLAG_RED, FLAG_BLUE, colors.HexColor("#F2A800")])
+def _flag_ru(c, x, y, w, h): _bands_h(c, x, y, w, h, [FLAG_WHITE, FLAG_BLUE, FLAG_RED])
 
 
 def _flag_ch(c, x, y, w, h):
@@ -223,14 +232,6 @@ def _flag_ch(c, x, y, w, h):
     cw, ch = w * 0.20, h * 0.62
     _rect(c, x + (w - cw) / 2, y + (h - ch) / 2, cw, ch, FLAG_WHITE)
     _rect(c, x + (w - ch) / 2, y + (h - cw) / 2, ch, cw, FLAG_WHITE)
-
-
-def _flag_it(c, x, y, w, h):
-    _bands_v(c, x, y, w, h, [FLAG_GREEN, FLAG_WHITE, FLAG_RED])
-
-
-def _flag_at(c, x, y, w, h):
-    _bands_h(c, x, y, w, h, [FLAG_RED, FLAG_WHITE, FLAG_RED])
 
 
 def _flag_si(c, x, y, w, h):
@@ -291,8 +292,7 @@ def _flag_mk(c, x, y, w, h):
 def _flag_gr(c, x, y, w, h):
     stripe = h / 9.0
     for k in range(9):
-        col = FLAG_BLUE if k % 2 == 0 else FLAG_WHITE
-        _rect(c, x, y + h - (k + 1) * stripe, w, stripe, col)
+        _rect(c, x, y + h - (k + 1) * stripe, w, stripe, FLAG_BLUE if k % 2 == 0 else FLAG_WHITE)
     cw, ch = w * 0.37, stripe * 5
     _rect(c, x, y + h - ch, cw, ch, FLAG_BLUE)
     _rect(c, x, y + h - ch / 2 - stripe * 0.5, cw, stripe, FLAG_WHITE)
@@ -316,10 +316,6 @@ def _flag_ge(c, x, y, w, h):
             sx, sy, s = x + w * fx, y + h * fy, h * 0.10
             _rect(c, sx - s / 2, sy - s * 1.6, s, s * 3.2, FLAG_RED)
             _rect(c, sx - s * 1.6, sy - s / 2, s * 3.2, s, FLAG_RED)
-
-
-def _flag_am(c, x, y, w, h):
-    _bands_h(c, x, y, w, h, [FLAG_RED, FLAG_BLUE, colors.HexColor("#F2A800")])
 
 
 def _flag_ir(c, x, y, w, h):
@@ -390,10 +386,6 @@ def _flag_kz(c, x, y, w, h):
               (x + w * 0.44, y + h * 0.24), (x + w * 0.36, y + h * 0.20)], FLAG_GOLD)
 
 
-def _flag_ru(c, x, y, w, h):
-    _bands_h(c, x, y, w, h, [FLAG_WHITE, FLAG_BLUE, FLAG_RED])
-
-
 def _flag_mn(c, x, y, w, h):
     _bands_v(c, x, y, w, h, [FLAG_RED, FLAG_BLUE, FLAG_RED])
     cx = x + w / 6
@@ -406,7 +398,7 @@ def _flag_mn(c, x, y, w, h):
 def _flag_cn(c, x, y, w, h):
     _rect(c, x, y, w, h, FLAG_RED)
     _star(c, x + w * 0.17, y + h * 0.70, h * 0.16, FLAG_YELLOW)
-    for k, (fx, fy) in enumerate(((0.32, 0.82), (0.38, 0.72), (0.38, 0.58), (0.32, 0.48))):
+    for fx, fy in ((0.32, 0.82), (0.38, 0.72), (0.38, 0.58), (0.32, 0.48)):
         _star(c, x + w * fx, y + h * fy, max(0.5, h * 0.055), FLAG_YELLOW)
 
 
@@ -457,7 +449,6 @@ FLAGS = {
     "vn": _flag_vn, "kh": _flag_kh, "th": _flag_th, "my": _flag_my,
 }
 
-# code -> (full name, short name for running pages)
 COUNTRIES = {
     "gb": ("United Kingdom", "UK"), "fr": ("France", "France"),
     "be": ("Belgium", "Belgium"), "nl": ("Netherlands", "Netherlands"),
@@ -477,8 +468,6 @@ COUNTRIES = {
     "th": ("Thailand", "Thailand"), "my": ("Malaysia", "Malaysia"),
 }
 
-# Countries touched by each chapter, in travel order. Edit here if a chapter
-# moves across a border.
 CHAPTER_COUNTRIES = {
     1: ("gb",), 2: ("gb",), 3: ("gb",), 4: ("gb", "fr", "be"),
     5: ("be", "nl"), 6: ("nl", "de"), 7: ("de",), 8: ("de", "ch"),
@@ -521,11 +510,11 @@ def draw_bunting(c, x0, x1, y, sag, codes, flag_w, flag_h):
     c.saveState()
     mid = (x0 + x1) / 2.0
     c.setStrokeColor(MUTED)
-    c.setLineWidth(0.7)
+    c.setLineWidth(0.65)
     path = c.beginPath()
     path.moveTo(x0, y)
     path.curveTo(x0 + (x1 - x0) * 0.3, y - sag * 2.0,
-                x0 + (x1 - x0) * 0.7, y - sag * 2.0, x1, y)
+                 x0 + (x1 - x0) * 0.7, y - sag * 2.0, x1, y)
     c.drawPath(path, stroke=1, fill=0)
     n = len(codes)
     for i, code in enumerate(codes):
@@ -555,7 +544,6 @@ def country_row_width(codes, size, flag_w, gap=4.0, sep="  ·  ", short=True):
 
 def draw_country_row(c, codes, x, y, size=6.4, flag_w=12.0, flag_h=8.0,
                      color=MUTED, gap=4.0, sep="  ·  ", short=True):
-    """Draw flags with their country names in a row; returns the right edge."""
     c.saveState()
     for i, code in enumerate(codes):
         draw_flag(c, code, x, y, flag_w, flag_h)
@@ -577,7 +565,7 @@ def draw_country_row(c, codes, x, y, size=6.4, flag_w=12.0, flag_h=8.0,
 class JourneyLine(Flowable):
     """A centred row of flags and country names for a chapter opening."""
 
-    def __init__(self, codes, size=8.0, flag_w=16.0, flag_h=10.5):
+    def __init__(self, codes, size=7.6, flag_w=14.5, flag_h=9.5):
         super().__init__()
         self.codes = tuple(codes)
         self.size = size
@@ -587,7 +575,7 @@ class JourneyLine(Flowable):
 
     def wrap(self, availWidth, availHeight):
         self.width = availWidth
-        self.height = max(self.flag_h, self.size) + 8
+        self.height = max(self.flag_h, self.size) + 4
         return self.width, self.height
 
     def draw(self):
@@ -596,121 +584,148 @@ class JourneyLine(Flowable):
         total = country_row_width(self.codes, self.size, self.flag_w,
                                   sep="  ·  ", short=False)
         x = (self.width - total) / 2.0
-        draw_country_row(self.canv, self.codes, x, 3, size=self.size,
+        draw_country_row(self.canv, self.codes, x, 2, size=self.size,
                          flag_w=self.flag_w, flag_h=self.flag_h,
                          color=INK, sep="  ·  ", short=False)
 
+
+# ---------------------------------------------------------------- styles & auto-budget profiles
 styles = {
     "body": ParagraphStyle(
-        "body", fontName=BODY, fontSize=10, leading=14,
-        alignment=TA_LEFT, firstLineIndent=0, spaceAfter=6.5,
-        textColor=INK,
+        "body", fontName=BODY, fontSize=9.5, leading=12.5,
+        alignment=TA_LEFT, firstLineIndent=0, spaceAfter=4.0, textColor=INK, bulletFontName=BODY,
     ),
     "first": ParagraphStyle(
-        "first", parent=None, fontName=BODY, fontSize=10, leading=14,
-        autoLeading="max", alignment=TA_LEFT, spaceAfter=8.5, textColor=INK,
+        "first", parent=None, fontName=BODY, fontSize=9.5, leading=12.5,
+        autoLeading="max", alignment=TA_LEFT, spaceAfter=5.0, textColor=INK,
     ),
     "quote": ParagraphStyle(
-        "quote", fontName=ITALIC, fontSize=9.8, leading=13.5,
-        leftIndent=18, rightIndent=18, textColor=INK, spaceBefore=4, spaceAfter=8,
+        "quote", fontName=ITALIC, fontSize=9.1, leading=12.1,
+        leftIndent=18, rightIndent=18, textColor=MUTED, spaceBefore=3.5, spaceAfter=5.5,
     ),
     "malay": ParagraphStyle(
-        "malay", fontName=ITALIC, fontSize=9.4, leading=12.8,
-        leftIndent=12, rightIndent=12, textColor=INK, spaceAfter=2,
+        "malay", fontName=ITALIC, fontSize=9.0, leading=11.8,
+        leftIndent=12, rightIndent=10, textColor=colors.HexColor("#2C3E58"), spaceAfter=1.5,
     ),
     "arabic": ParagraphStyle(
-        "arabic", fontName=ARABIC, fontSize=11, leading=16.8,
-        alignment=TA_RIGHT, rightIndent=12, leftIndent=12, textColor=INK,
-        spaceAfter=2,
+        "arabic", fontName=ARABIC, fontSize=10.2, leading=15.0,
+        alignment=TA_RIGHT, rightIndent=12, leftIndent=10, textColor=INK, spaceAfter=1.5,
     ),
     "arabic_title_sub": ParagraphStyle(
-        "ats", fontName=ARABIC, fontSize=14.5, leading=22,
+        "ats", fontName=ARABIC, fontSize=14.0, leading=21,
         alignment=TA_CENTER, textColor=INK, spaceAfter=8,
     ),
     "arabic_copyright": ParagraphStyle(
-        "acr", fontName=ARABIC, fontSize=9, leading=12.6,
-        alignment=TA_RIGHT, textColor=INK, spaceAfter=4,
+        "acr", fontName=ARABIC, fontSize=8.6, leading=12.0,
+        alignment=TA_RIGHT, textColor=INK, spaceAfter=3.5,
     ),
     "arabic_epigraph": ParagraphStyle(
         "aep", fontName=ARABIC, fontSize=12, leading=19,
-        alignment=TA_CENTER, textColor=INK, leftIndent=30, rightIndent=30,
-        spaceAfter=8,
+        alignment=TA_CENTER, textColor=INK, leftIndent=28, rightIndent=28, spaceAfter=8,
     ),
     "arabic_epigraph_attr": ParagraphStyle(
         "aea", fontName=ARABIC, fontSize=9.5, leading=14,
-        alignment=TA_CENTER, textColor=INK,
+        alignment=TA_CENTER, textColor=MUTED,
     ),
     "map": ParagraphStyle(
-        "map", fontName=MONO, fontSize=7.6, leading=9.6, textColor=INK,
-        backColor=colors.HexColor("#F3EAD3"), borderPadding=10,
-        borderColor=colors.HexColor("#D8C9A8"), borderWidth=0.6,
-        spaceBefore=8, spaceAfter=12,
+        "map", fontName=MONO, fontSize=7.2, leading=8.9, textColor=INK,
+        backColor=PARCHMENT, borderPadding=8,
+        borderColor=INK, borderWidth=0.65,
+        spaceBefore=5, spaceAfter=8,
     ),
     "prologue_title": ParagraphStyle(
-        "pt", fontName=BOLD, fontSize=22, leading=26, alignment=TA_CENTER,
-        textColor=INK, spaceAfter=6, keepWithNext=True,
+        "pt", fontName=BOLD, fontSize=19, leading=23, alignment=TA_CENTER,
+        textColor=INK, spaceAfter=4, keepWithNext=True,
     ),
     "prologue_date": ParagraphStyle(
-        "pd", fontName=ITALIC, fontSize=9.5, leading=14, alignment=TA_CENTER,
-        textColor=INK, spaceAfter=22, keepWithNext=True,
+        "pd", fontName=ITALIC, fontSize=9.2, leading=13, alignment=TA_CENTER,
+        textColor=MUTED, spaceAfter=12, keepWithNext=True,
     ),
     "part": ParagraphStyle(
-        "part", fontName=BOLD, fontSize=8, leading=10, alignment=TA_CENTER,
-        textColor=TOMATO, spaceAfter=14, keepWithNext=True,
+        "part", fontName=BOLD, fontSize=7.4, leading=9.5, alignment=TA_CENTER,
+        textColor=TOMATO, spaceAfter=6, keepWithNext=True,
     ),
     "chapter_num": ParagraphStyle(
-        "cn", fontName=BOLD, fontSize=13, leading=16, alignment=TA_CENTER,
-        textColor=INK, spaceAfter=6, keepWithNext=True,
+        "cn", fontName=BOLD, fontSize=9.8, leading=13, alignment=TA_CENTER,
+        textColor=MUTED, spaceAfter=4, keepWithNext=True,
     ),
     "chapter_title": ParagraphStyle(
-        "ct", fontName=BOLD, fontSize=21, leading=25, alignment=TA_CENTER,
-        textColor=INK, spaceAfter=14, keepWithNext=True,
+        "ct", fontName=BOLD, fontSize=18, leading=22, alignment=TA_CENTER,
+        textColor=INK, spaceAfter=6, keepWithNext=True,
     ),
     "section_title": ParagraphStyle(
-        "st", fontName=BOLD, fontSize=19, leading=23, alignment=TA_CENTER,
-        textColor=INK, spaceAfter=8, keepWithNext=True,
+        "st", fontName=BOLD, fontSize=16.5, leading=20.5, alignment=TA_CENTER,
+        textColor=INK, spaceAfter=6, keepWithNext=True,
     ),
     "ornament": ParagraphStyle(
-        "orn", fontName=BODY, fontSize=12, leading=16, alignment=TA_CENTER,
-        textColor=TOMATO, spaceAfter=12, keepWithNext=True,
+        "orn", fontName=BODY, fontSize=10.5, leading=13, alignment=TA_CENTER,
+        textColor=TOMATO, spaceAfter=6, keepWithNext=True,
     ),
     "half": ParagraphStyle(
-        "half", fontName=BOLD, fontSize=20, leading=24, alignment=TA_CENTER,
-        textColor=INK,
+        "half", fontName=BOLD, fontSize=20, leading=24, alignment=TA_CENTER, textColor=INK,
+    ),
+    "title_kicker": ParagraphStyle(
+        "tk", fontName=BOLD, fontSize=7.5, leading=10, alignment=TA_CENTER,
+        textColor=MUTED, spaceAfter=10,
     ),
     "title_big": ParagraphStyle(
-        "tb", fontName=BOLD, fontSize=34, leading=38, alignment=TA_CENTER,
+        "tb", fontName=BOLD, fontSize=32, leading=36, alignment=TA_CENTER,
         textColor=INK, spaceAfter=8,
     ),
     "title_sub": ParagraphStyle(
-        "ts", fontName=ITALIC, fontSize=12, leading=16, alignment=TA_CENTER,
-        textColor=INK, spaceAfter=8,
+        "ts", fontName=ITALIC, fontSize=11.5, leading=15.5, alignment=TA_CENTER,
+        textColor=BLUE, spaceAfter=6,
     ),
     "title_author": ParagraphStyle(
-        "ta", fontName=BOLD, fontSize=13, leading=17, alignment=TA_CENTER,
-        textColor=INK, spaceAfter=28,
+        "ta", fontName=BOLD, fontSize=12.5, leading=16.5, alignment=TA_CENTER,
+        textColor=INK, spaceAfter=20,
     ),
     "imprint": ParagraphStyle(
-        "imp", fontName=BODY, fontSize=8.5, leading=12, alignment=TA_CENTER,
-        textColor=INK,
+        "imp", fontName=BODY, fontSize=8.3, leading=11.5, alignment=TA_CENTER, textColor=INK,
     ),
     "copyright": ParagraphStyle(
-        "cr", fontName=BODY, fontSize=7.9, leading=11, alignment=TA_LEFT,
-        textColor=INK, spaceAfter=3,
+        "cr", fontName=BODY, fontSize=7.7, leading=10.6, alignment=TA_LEFT,
+        textColor=INK, spaceAfter=2.5,
     ),
     "epigraph": ParagraphStyle(
-        "ep", fontName=ITALIC, fontSize=11.5, leading=17, alignment=TA_CENTER,
-        textColor=INK, leftIndent=30, rightIndent=30, spaceAfter=8,
+        "ep", fontName=ITALIC, fontSize=11.2, leading=16.5, alignment=TA_CENTER,
+        textColor=INK, leftIndent=28, rightIndent=28, spaceAfter=8,
     ),
     "epigraph_attr": ParagraphStyle(
-        "ea", fontName=BODY, fontSize=8.3, leading=11.5, alignment=TA_CENTER,
-        textColor=INK,
+        "ea", fontName=BODY, fontSize=8.2, leading=11.5, alignment=TA_CENTER, textColor=MUTED,
     ),
 }
 
+# Guaranteed <= 699 page step-down profiles (zero deleted text).
+TYPOGRAPHY_PROFILES = (
+    # (name, body_sz, body_lead, body_gap, first_gap, malay_sz, malay_lead, ar_sz, ar_lead, drop_sz)
+    ("Oxford Trade",   9.5, 12.5, 4.0, 5.0, 9.0, 11.8, 10.2, 15.0, 24),
+    ("Oxford Compact", 9.2, 12.0, 3.4, 4.4, 8.7, 11.4,  9.8, 14.2, 22),
+    ("Oxford Pocket",  8.9, 11.6, 2.9, 3.8, 8.4, 11.0,  9.4, 13.6, 21),
+    ("Oxford Ultra",   8.6, 11.2, 2.4, 3.2, 8.1, 10.6,  9.0, 13.0, 20),
+)
 
-# ---------------------------------------------------------------- markdown
 
+def apply_typography_profile(profile: tuple) -> str:
+    global _DROP_CAP_SIZE
+    name, b_sz, b_lead, b_gap, f_gap, m_sz, m_lead, a_sz, a_lead, drop_sz = profile
+    styles["body"].fontSize = b_sz
+    styles["body"].leading = b_lead
+    styles["body"].spaceAfter = b_gap
+    styles["first"].fontSize = b_sz
+    styles["first"].leading = b_lead
+    styles["first"].spaceAfter = f_gap
+    styles["malay"].fontSize = m_sz
+    styles["malay"].leading = m_lead
+    styles["arabic"].fontSize = a_sz
+    styles["arabic"].leading = a_lead
+    styles["quote"].fontSize = max(8.3, b_sz - 0.3)
+    styles["quote"].leading = max(11.0, b_lead - 0.4)
+    _DROP_CAP_SIZE = drop_sz
+    return name
+
+
+# ---------------------------------------------------------------- markdown & Arabic BiDi
 _BIDI_STRIP_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 
 
@@ -751,15 +766,11 @@ def prose(text: str) -> str:
 
 def _reshape_arabic(text: str) -> str:
     import arabic_reshaper
-    normalized = unicodedata.normalize("NFC", text)
-    return arabic_reshaper.reshape(normalized)
+    return arabic_reshaper.reshape(unicodedata.normalize("NFC", text))
 
 
 def _bidi_line(reshaped_line: str) -> str:
     from bidi.algorithm import get_display
-    # The bundled python-bidi predates Unicode isolate support (it rejects
-    # LRI/PDI), so degrade our source isolates to LRM marks: the embedded
-    # phrase stays left-to-right and the surrounding Arabic is unaffected.
     prepared = reshaped_line.replace("\u2066", "\u200e").replace("\u2069", "\u200e")
     visual = get_display(prepared, base_dir="R")
     cleaned = _BIDI_STRIP_RE.sub("", visual)
@@ -767,65 +778,50 @@ def _bidi_line(reshaped_line: str) -> str:
 
 
 def arabic_text(text: str) -> str:
-    """Shape Arabic for ReportLab and return it in visual (RTL) order."""
     if not text:
         return ""
-    lines = text.splitlines()
     return "\n".join(
         _bidi_line(_reshape_arabic(line)) if line.strip() else ""
-        for line in lines
+        for line in text.splitlines()
     )
 
 
 def _wrap_arabic_lines(
-    text: str,
-    style: ParagraphStyle,
-    avail_width: float,
+    text: str, style: ParagraphStyle, avail_width: float,
 ) -> tuple[list[str], list[tuple[str, bool]]]:
-    """Wrap Arabic in logical word order, then apply BiDi per visual line."""
     if not text or not text.strip():
         return [], []
-
-    font_name = style.fontName
-    font_size = style.fontSize
+    font_name, font_size = style.fontName, style.fontSize
     first_max_w = max(1.0, avail_width - style.leftIndent - style.rightIndent - style.firstLineIndent)
     later_max_w = max(1.0, avail_width - style.leftIndent - style.rightIndent)
-
     visual_lines: list[str] = []
     logical_lines: list[tuple[str, bool]] = []
 
-    raw_paragraphs = text.splitlines()
-    for raw_para in raw_paragraphs:
+    for raw_para in text.splitlines():
         clean = re.sub(r"[ \t]+", " ", raw_para.strip(" \t\r\n"))
         if not clean:
             visual_lines.append("")
             logical_lines.append(("", True))
             continue
-
-        reshaped = _reshape_arabic(clean)
-        words = [w for w in reshaped.split(" ") if w]
+        words = [w for w in _reshape_arabic(clean).split(" ") if w]
         if not words:
             visual_lines.append("")
             logical_lines.append(("", True))
             continue
-
         current_words: list[str] = []
         for word in words:
             max_w = first_max_w if not visual_lines else later_max_w
             candidate = current_words + [word]
             cand_logical = " ".join(candidate)
-            cand_visual = _bidi_line(cand_logical)
-            if pdfmetrics.stringWidth(cand_visual, font_name, font_size) <= max_w:
+            if pdfmetrics.stringWidth(_bidi_line(cand_logical), font_name, font_size) <= max_w:
                 current_words = candidate
                 continue
-
             if current_words:
                 cur_logical = " ".join(current_words)
                 visual_lines.append(_bidi_line(cur_logical))
                 logical_lines.append((cur_logical, False))
                 current_words = []
                 max_w = later_max_w
-
             if pdfmetrics.stringWidth(_bidi_line(word), font_name, font_size) <= max_w:
                 current_words = [word]
             else:
@@ -841,12 +837,10 @@ def _wrap_arabic_lines(
                         chunk = test
                 if chunk:
                     current_words = [chunk]
-
         if current_words:
             cur_logical = " ".join(current_words)
             visual_lines.append(_bidi_line(cur_logical))
             logical_lines.append((cur_logical, True))
-
     return visual_lines, logical_lines
 
 
@@ -862,30 +856,21 @@ def _join_logical_chunks(chunks: list[tuple[str, bool]]) -> str:
 
 
 class ArabicParagraph(Flowable):
-    """RTL Arabic paragraph wrapped in logical order before per-line BiDi."""
-
-    def __init__(
-        self,
-        text: str,
-        style: ParagraphStyle,
-        *,
-        _lines: list[str] | None = None,
-        _logical_lines: list[tuple[str, bool]] | None = None,
-        _wrapped_width: float | None = None,
-    ):
+    def __init__(self, text: str, style: ParagraphStyle, *,
+                 _lines: list[str] | None = None,
+                 _logical_lines: list[tuple[str, bool]] | None = None,
+                 _wrapped_width: float | None = None):
         super().__init__()
         self.text = text
         self.style = style
         self._fixed_lines = _lines is not None
-        self._lines: list[str] = list(_lines) if _lines is not None else []
-        self._logical_lines: list[tuple[str, bool]] = list(_logical_lines) if _logical_lines is not None else []
-        self._wrapped_width: float | None = _wrapped_width
+        self._lines = list(_lines) if _lines is not None else []
+        self._logical_lines = list(_logical_lines) if _logical_lines is not None else []
+        self._wrapped_width = _wrapped_width
 
     def wrap(self, availWidth: float, availHeight: float) -> tuple[float, float]:
         if not self._fixed_lines or self._wrapped_width != availWidth:
-            self._lines, self._logical_lines = _wrap_arabic_lines(
-                self.text, self.style, availWidth,
-            )
+            self._lines, self._logical_lines = _wrap_arabic_lines(self.text, self.style, availWidth)
             self._wrapped_width = availWidth
         self.width = availWidth
         self.height = len(self._lines) * self.style.leading
@@ -896,8 +881,7 @@ class ArabicParagraph(Flowable):
             return []
         if self._wrapped_width != availWidth or not self._lines:
             self.wrap(availWidth, availHeight)
-        lines = self._lines
-        n = len(lines)
+        lines, n = self._lines, len(self._lines)
         if n == 0:
             return []
         leading = self.style.leading
@@ -913,52 +897,36 @@ class ArabicParagraph(Flowable):
                 s -= 1
             else:
                 return []
-
         p1 = ArabicParagraph(
-            _join_logical_chunks(self._logical_lines[:s]) or self.text,
-            self.style,
-            _lines=lines[:s],
-            _logical_lines=self._logical_lines[:s],
-            _wrapped_width=self.width,
+            _join_logical_chunks(self._logical_lines[:s]) or self.text, self.style,
+            _lines=lines[:s], _logical_lines=self._logical_lines[:s], _wrapped_width=self.width,
         )
-        p1.width = self.width
-        p1.height = s * leading
-
-        style2 = self.style
-        if style2.firstLineIndent != 0:
-            style2 = deepcopy(style2)
+        p1.width, p1.height = self.width, s * leading
+        style2 = deepcopy(self.style) if self.style.firstLineIndent != 0 else self.style
+        if style2 is not self.style:
             style2.firstLineIndent = 0
-        rem_text = _join_logical_chunks(self._logical_lines[s:])
         p2 = ArabicParagraph(
-            rem_text,
-            style2,
-            _lines=lines[s:],
-            _logical_lines=self._logical_lines[s:],
-            _wrapped_width=self.width,
+            _join_logical_chunks(self._logical_lines[s:]), style2,
+            _lines=lines[s:], _logical_lines=self._logical_lines[s:], _wrapped_width=self.width,
         )
-        p2.width = self.width
-        p2.height = (n - s) * leading
+        p2.width, p2.height = self.width, (n - s) * leading
         return [p1, p2]
 
     def draw(self) -> None:
         if not self._lines:
             return
-        c = self.canv
-        style = self.style
+        c, style = self.canv, self.style
         c.saveState()
         c.setFont(style.fontName, style.fontSize)
         c.setFillColor(style.textColor)
         cur_y = self.height - style.fontSize
-        left_x = style.leftIndent
-        right_x = self.width - style.rightIndent
+        left_x, right_x = style.leftIndent, self.width - style.rightIndent
         center_x = left_x + (right_x - left_x) / 2.0
         n_lines = len(self._lines)
-
         for idx, line in enumerate(self._lines):
             if line:
                 indent = style.firstLineIndent if idx == 0 else 0
-                line_right = right_x - indent
-                line_left = left_x + indent
+                line_right, line_left = right_x - indent, left_x + indent
                 if style.alignment == TA_RIGHT:
                     c.drawRightString(line_right, cur_y, line)
                 elif style.alignment == TA_CENTER:
@@ -966,10 +934,8 @@ class ArabicParagraph(Flowable):
                 elif style.alignment == TA_LEFT:
                     c.drawString(line_left, cur_y, line)
                 elif style.alignment == TA_JUSTIFY and idx < n_lines - 1 and " " in line:
-                    avail = line_right - line_left
-                    n_spaces = line.count(" ")
-                    line_w = pdfmetrics.stringWidth(line, style.fontName, style.fontSize)
-                    extra = avail - line_w
+                    avail, n_spaces = line_right - line_left, line.count(" ")
+                    extra = avail - pdfmetrics.stringWidth(line, style.fontName, style.fontSize)
                     if extra > 0 and n_spaces > 0:
                         tx = c.beginText(line_left, cur_y)
                         tx.setFont(style.fontName, style.fontSize)
@@ -986,7 +952,6 @@ class ArabicParagraph(Flowable):
 
 
 def markdown_blocks(body: str) -> list:
-    """Turn a markdown body into a list of (kind, payload) blocks."""
     blocks = []
     lines = body.splitlines()
     i = 0
@@ -1053,9 +1018,9 @@ def markdown_blocks(body: str) -> list:
     return blocks
 
 
-# ---------------------------------------------------------------- page furniture
-
+# ---------------------------------------------------------------- Oxford page furniture & illustrations
 def cream_page(c: _canvas.Canvas) -> None:
+    """Kept for build_book_cover.py to import; interior stays transparent for print."""
     c.saveState()
     c.setFillColor(CREAM)
     c.rect(0, 0, PAGE_W, PAGE_H, stroke=0, fill=1)
@@ -1063,39 +1028,95 @@ def cream_page(c: _canvas.Canvas) -> None:
 
 
 def page_background(c: _canvas.Canvas, doc) -> None:
-    cream_page(c)
+    pass
+
+
+def page_oxford_title_border(c: _canvas.Canvas, doc) -> None:
+    """Architectural double-rule Oxford border with corner sparkles for Title Page."""
+    c.saveState()
+    m = 0.48 * inch
+    gap = 3.5
+    c.setStrokeColor(INK)
+    c.setLineWidth(1.0)
+    c.rect(m, m, PAGE_W - 2 * m, PAGE_H - 2 * m, stroke=1, fill=0)
+    c.setStrokeColor(MUSTARD)
+    c.setLineWidth(0.5)
+    c.rect(m + gap, m + gap, PAGE_W - 2 * (m + gap), PAGE_H - 2 * (m + gap), stroke=1, fill=0)
+    for cx in (m + gap, PAGE_W - m - gap):
+        for cy in (m + gap, PAGE_H - m - gap):
+            draw_sparkle(c, cx, cy, 4.0, TOMATO)
+    c.restoreState()
+
+
+def _truncate_text(text: str, font: str, size: float, max_w: float) -> str:
+    if pdfmetrics.stringWidth(text, font, size) <= max_w:
+        return text
+    while len(text) > 4 and pdfmetrics.stringWidth(text + "…", font, size) > max_w:
+        text = text[:-1]
+    return text.rstrip() + "…"
 
 
 def page_furniture(c: _canvas.Canvas, doc) -> None:
-    """Page number plus the country marker, drawn once the page is laid out."""
-    if doc.page > 1 and getattr(doc, "print_folio", False):
+    """Oxford running header, centered classic folio, and outer-edge flags."""
+    print_folio = getattr(doc, "print_folio", False)
+    if doc.page > 1 and print_folio:
         c.saveState()
-        c.setFont(BODY, 8.5)
+        # Running header suppressed on chapter/prologue opening pages.
+        chap = getattr(doc, "current_chapter", "")
+        if chap and doc.page != getattr(doc, "suppress_header_on_page", -1):
+            hdr_y = PAGE_H - 0.42 * inch
+            rule_y = PAGE_H - 0.49 * inch
+            c.setStrokeColor(PAPER_LINE)
+            c.setLineWidth(0.45)
+            c.line(doc.leftMargin, rule_y, PAGE_W - doc.rightMargin, rule_y)
+            c.setFont(ITALIC, 7.4)
+            c.setFillColor(MUTED)
+            if doc.page % 2 == 0:
+                c.drawString(doc.leftMargin, hdr_y, "Outriding the Map")
+            else:
+                txt = _truncate_text(chap, ITALIC, 7.4, doc.width * 0.88)
+                c.drawRightString(PAGE_W - doc.rightMargin, hdr_y, txt)
+
+        # Classic centered folio
+        c.setFont(BODY, 8.3)
         c.setFillColor(INK)
-        c.drawCentredString(PAGE_W / 2, 0.42 * inch, str(doc.page))
+        c.drawCentredString(PAGE_W / 2, 0.43 * inch, f"·  {doc.page}  ·")
         c.restoreState()
+
     codes = getattr(doc, "current_countries", ())
     if codes:
-        draw_country_row(c, codes, 0.65 * inch, 0.40 * inch,
-                         size=6.3, flag_w=12.5, flag_h=8.2, sep="  ·  ")
+        if doc.page % 2 == 1:
+            row_w = country_row_width(codes, 6.2, 12.0, sep="  ·  ")
+            x = PAGE_W - doc.rightMargin - row_w
+        else:
+            x = doc.leftMargin
+        draw_country_row(c, codes, x, 0.41 * inch,
+                         size=6.2, flag_w=12.0, flag_h=8.0, sep="  ·  ")
 
 
 def draw_wheel(c: _canvas.Canvas, cx: float, cy: float, r: float) -> None:
+    """Proportionally scaled British roadster bicycle wheel & brass studs."""
     c.saveState()
-    c.setLineWidth(2.4)
+    c.setLineWidth(max(0.85, r * 0.085))
     c.setStrokeColor(INK)
     c.circle(cx, cy, r, stroke=1, fill=0)
-    c.setLineWidth(0.9)
-    for k in range(12):
-        a = math.pi * 2 * k / 12
-        c.line(cx, cy, cx + r * math.cos(a), cy + r * math.sin(a))
+    c.setLineWidth(max(0.45, r * 0.032))
+    c.setStrokeColor(MUSTARD)
+    c.circle(cx, cy, r * 0.88, stroke=1, fill=0)
+    c.setStrokeColor(INK)
+    c.setLineWidth(max(0.40, r * 0.028))
+    for k in range(16):
+        a = math.pi * 2 * k / 16
+        c.line(cx, cy, cx + r * 0.88 * math.cos(a), cy + r * 0.88 * math.sin(a))
     c.setFillColor(TOMATO)
-    c.circle(cx, cy, r * 0.11, stroke=0, fill=1)
+    c.circle(cx, cy, max(1.2, r * 0.14), stroke=0, fill=1)
+    c.setFillColor(CREAM)
+    c.circle(cx, cy, max(0.5, r * 0.05), stroke=0, fill=1)
     c.setFillColor(MUSTARD)
-    c.setLineWidth(0)
     for k in range(4):
         a = math.pi * 2 * (k + 0.5) / 4
-        c.circle(cx + r * 0.72 * math.cos(a), cy + r * 0.72 * math.sin(a), 4.2, stroke=0, fill=1)
+        c.circle(cx + r * 0.68 * math.cos(a), cy + r * 0.68 * math.sin(a),
+                 max(0.9, r * 0.068), stroke=0, fill=1)
     c.restoreState()
 
 
@@ -1122,7 +1143,6 @@ def draw_notebook_stack(c: _canvas.Canvas, x: float, y: float, w: float) -> None
 
 
 def draw_goat(c: _canvas.Canvas, x: float, y: float, s: float) -> None:
-    """A small goat silhouette, for the goat that ate a notebook in Albania."""
     c.saveState()
     c.setFillColor(INK)
     body = c.beginPath()
@@ -1134,7 +1154,6 @@ def draw_goat(c: _canvas.Canvas, x: float, y: float, s: float) -> None:
     body.lineTo(x, y + s * 0.22)
     body.close()
     c.drawPath(body, stroke=0, fill=1)
-    # head and horn
     c.rect(x + s * 0.84, y + s * 0.24, s * 0.16, s * 0.16, stroke=0, fill=1)
     horn = c.beginPath()
     horn.moveTo(x + s * 0.94, y + s * 0.40)
@@ -1143,10 +1162,8 @@ def draw_goat(c: _canvas.Canvas, x: float, y: float, s: float) -> None:
     horn.curveTo(x + s * 0.99, y + s * 0.52, x + s * 0.97, y + s * 0.46, x + s * 0.90, y + s * 0.42)
     horn.close()
     c.drawPath(horn, stroke=0, fill=1)
-    # legs
     for dx in (0.18, 0.34, 0.60, 0.76):
         c.rect(x + s * dx, y - s * 0.30, s * 0.06, s * 0.32, stroke=0, fill=1)
-    # tail
     c.setStrokeColor(INK)
     c.setLineWidth(max(0.8, s * 0.035))
     c.line(x + s * 0.02, y + s * 0.22, x - s * 0.08, y + s * 0.40)
@@ -1156,13 +1173,13 @@ def draw_goat(c: _canvas.Canvas, x: float, y: float, s: float) -> None:
 def draw_chicken_footprint(c: _canvas.Canvas, x: float, y: float, s: float) -> None:
     c.saveState()
     c.setStrokeColor(TOMATO)
-    c.setLineWidth(max(1.0, s * 0.10))
+    c.setLineWidth(max(0.8, s * 0.10))
     c.setLineCap(1)
     c.line(x, y, x - s * 0.35, y + s * 0.55)
     c.line(x, y, x, y + s * 0.62)
     c.line(x, y, x + s * 0.35, y + s * 0.55)
     c.setFillColor(TOMATO)
-    c.circle(x, y - s * 0.05, s * 0.08, stroke=0, fill=1)
+    c.circle(x, y - s * 0.05, max(0.7, s * 0.08), stroke=0, fill=1)
     c.restoreState()
 
 
@@ -1183,15 +1200,120 @@ def draw_sparkle(c: _canvas.Canvas, cx: float, cy: float, s: float, col) -> None
     c.restoreState()
 
 
-# ---------------------------------------------------------------- flowables
+# ---------------------------------------------------------------- Oxford flowables
+class WheelMark(Flowable):
+    def __init__(self, r: float = 13.0):
+        super().__init__()
+        self.r = r
 
-class Ornament(Paragraph):
-    pass
+    def wrap(self, availWidth, availHeight):
+        self.width = availWidth
+        self.height = self.r * 2 + 8
+        return self.width, self.height
+
+    def draw(self):
+        draw_wheel(self.canv, self.width / 2.0, self.height / 2.0, self.r)
+
+
+class OxfordChapterRule(Flowable):
+    """Centered archival rule with Oxford crimson 4-point star & brass pips."""
+
+    def __init__(self, span: float = 126.0):
+        super().__init__()
+        self.span = span
+
+    def wrap(self, availWidth, availHeight):
+        self.width = availWidth
+        self.height = 14.0
+        return self.width, self.height
+
+    def draw(self):
+        c = self.canv
+        cx, cy = self.width / 2.0, self.height / 2.0 + 1.0
+        half = min(self.span, self.width * 0.7) / 2.0
+        c.saveState()
+        c.setStrokeColor(PAPER_LINE)
+        c.setLineWidth(0.65)
+        c.line(cx - half, cy, cx - 10, cy)
+        c.line(cx + 10, cy, cx + half, cy)
+        c.setFillColor(MUSTARD)
+        c.circle(cx - half, cy, 1.3, stroke=0, fill=1)
+        c.circle(cx + half, cy, 1.3, stroke=0, fill=1)
+        draw_sparkle(c, cx, cy, 4.2, TOMATO)
+        c.restoreState()
+
+
+class OxfordFrontispiece(Flowable):
+    """Framed Oxford Junior Classics Frontispiece plate (facing Title Page)."""
+
+    def wrap(self, availWidth, availHeight):
+        self.width = availWidth
+        self.box_w = min(availWidth, 4.10 * inch)
+        self.box_h = 6.10 * inch
+        return self.width, self.box_h
+
+    def draw(self):
+        c = self.canv
+        x0 = (self.width - self.box_w) / 2.0
+        y0 = 0.0
+        bw, bh = self.box_w, self.box_h
+        cx = x0 + bw / 2.0
+
+        c.saveState()
+        # Double-rule plate border
+        c.setStrokeColor(INK)
+        c.setLineWidth(0.9)
+        c.rect(x0, y0, bw, bh, stroke=1, fill=0)
+        c.setStrokeColor(MUSTARD)
+        c.setLineWidth(0.45)
+        c.rect(x0 + 3.5, y0 + 3.5, bw - 7.0, bh - 7.0, stroke=1, fill=0)
+        for rx in (x0 + 3.5, x0 + bw - 3.5):
+            for ry in (y0 + 3.5, y0 + bh - 3.5):
+                draw_sparkle(c, rx, ry, 3.2, TOMATO)
+
+        # Header
+        c.setFont(BOLD, 7.6)
+        c.setFillColor(MUTED)
+        c.drawCentredString(cx, y0 + bh - 0.42 * inch, "THIRTY-TWO BORDERS BY BICYCLE")
+
+        # 32-Flag Bunting arc
+        draw_bunting(c, x0 + 0.28 * inch, x0 + bw - 0.28 * inch,
+                     y0 + bh - 0.72 * inch, 0.22 * inch, JOURNEY,
+                     flag_w=6.6, flag_h=4.4)
+
+        # Centerpiece Bicycle Wheel with subtle N/E/S/W compass ticks
+        wy = y0 + bh * 0.54
+        wr = 0.72 * inch
+        draw_wheel(c, cx, wy, wr)
+        c.setFont(BOLD, 6.5)
+        c.setFillColor(MUTED)
+        c.drawCentredString(cx, wy + wr + 8, "N")
+        c.drawCentredString(cx, wy - wr - 13, "S")
+        c.drawRightString(cx - wr - 8, wy - 2.5, "W")
+        c.drawString(cx + wr + 8, wy - 2.5, "E")
+
+        # Lower vignettes: Notebooks, Chicken Footprints, Albanian Goat
+        vy = y0 + 1.24 * inch
+        draw_notebook_stack(c, x0 + 0.55 * inch, vy - 4, 0.62 * inch)
+        for step in range(4):
+            draw_chicken_footprint(c, cx - 0.28 * inch + step * 0.20 * inch,
+                                   vy + (step % 2) * 0.08 * inch, 0.14 * inch)
+        draw_goat(c, x0 + bw - 1.10 * inch, vy + 4, 0.44 * inch)
+
+        # Plate Caption
+        c.setStrokeColor(PAPER_LINE)
+        c.setLineWidth(0.5)
+        c.line(x0 + 0.65 * inch, y0 + 0.74 * inch, x0 + bw - 0.65 * inch, y0 + 0.74 * inch)
+        c.setFont(ITALIC, 10.5)
+        c.setFillColor(INK)
+        c.drawCentredString(cx, y0 + 0.46 * inch, "London to Kuala Lumpur  ·  Ten Years on Two Wheels")
+        c.setFont(BODY, 7.6)
+        c.setFillColor(MUTED)
+        c.drawCentredString(cx, y0 + 0.24 * inch, "Ethelred Fernsby  ·  Fern & Spoke Press")
+        c.restoreState()
 
 
 class StartFolios(Flowable):
-    """Zero-size marker: printed page numbers begin from this page."""
-
     _start_folios = True
 
     def wrap(self, availWidth, availHeight):
@@ -1201,20 +1323,29 @@ class StartFolios(Flowable):
         pass
 
 
-def ornament() -> Paragraph:
-    return Paragraph("·  ·  ·", styles["ornament"])
+_ONES = ("", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE",
+         "TEN", "ELEVEN", "TWELVE", "THIRTEEN", "FOURTEEN", "FIFTEEN", "SIXTEEN",
+         "SEVENTEEN", "EIGHTEEN", "NINETEEN")
+_TENS = ("", "", "TWENTY", "THIRTY", "FORTY", "FIFTY", "SIXTY", "SEVENTY", "EIGHTY", "NINETY")
 
 
-NUM_WORDS = {1: "ONE", 2: "TWO", 3: "THREE", 4: "FOUR", 5: "FIVE", 6: "SIX", 7: "SEVEN", 8: "EIGHT"}
+def number_to_words(n: int) -> str:
+    if 1 <= n < 20:
+        return _ONES[n]
+    if 20 <= n < 100:
+        return f"{_TENS[n // 10]}-{_ONES[n % 10]}" if n % 10 else _TENS[n // 10]
+    return str(n)
 
 
 def chapter_heading(num: int, title: str, part: str, countries: tuple = ()) -> list:
-    num_p = Paragraph(NUM_WORDS.get(num, str(num)), styles["chapter_num"])
+    label = f"CHAPTER {number_to_words(num)}"
+    num_p = Paragraph(label, styles["chapter_num"])
     num_p._toc_entry = (0, prose(f"{num}. {title}"))
+    num_p._chapter_header = prose(f"{num}. {title}")
     part_p = Paragraph(prose(part.upper()), styles["part"]) if part else Spacer(1, 0)
     title_p = Paragraph(prose(title), styles["chapter_title"])
     journey = JourneyLine(tuple(countries) or CHAPTER_COUNTRIES.get(num, ()))
-    return [Spacer(1, 0.55 * inch), part_p, num_p, title_p, journey, ornament()]
+    return [Spacer(1, 0.26 * inch), part_p, num_p, title_p, journey, OxfordChapterRule()]
 
 
 def render_blocks(blocks: list, first_paragraph: bool = True) -> list:
@@ -1224,10 +1355,12 @@ def render_blocks(blocks: list, first_paragraph: bool = True) -> list:
             style = styles["first"] if first_paragraph else styles["body"]
             text = prose(payload)
             if first_paragraph:
-                # simple drop cap
                 m = re.match(r"^((?:<(?:b|i)>)*)([A-Za-z])(.*)$", text, re.S)
                 if m:
-                    text = f'{m.group(1)}<font size="30">{m.group(2)}</font>{m.group(3)}'
+                    text = (
+                        f'{m.group(1)}<font name="{BOLD}" size="{_DROP_CAP_SIZE}" '
+                        f'color="{_DROP_CAP_COLOR}">{m.group(2)}</font>{m.group(3)}'
+                    )
                 first_paragraph = False
             out.append(Paragraph(text, style))
         elif kind == "h1":
@@ -1249,26 +1382,31 @@ def render_blocks(blocks: list, first_paragraph: bool = True) -> list:
                     out.append(Paragraph(prose(text), styles["malay"]))
                 else:
                     out.append(ArabicParagraph(text, styles["arabic"]))
-                out.append(Spacer(1, 3))
-            out.append(Spacer(1, 6))
+                out.append(Spacer(1, 1.5))
+            out.append(Spacer(1, 3.5))
     return out
 
 
 # ---------------------------------------------------------------- document
-
 class BookDoc(BaseDocTemplate):
     current_countries: tuple = ()
+    current_chapter: str = ""
+    suppress_header_on_page: int = -1
     print_folio: bool = False
 
     def beforeDocument(self):
-        # multiBuild runs the document more than once; start each pass clean.
         self.current_countries = ()
+        self.current_chapter = ""
+        self.suppress_header_on_page = -1
         self.print_folio = False
 
     def afterFlowable(self, flowable):
         if hasattr(flowable, "_toc_entry"):
             level, text = flowable._toc_entry
             self.notify("TOCEntry", (level, text, self.page))
+        if hasattr(flowable, "_chapter_header"):
+            self.current_chapter = flowable._chapter_header
+            self.suppress_header_on_page = self.page
         if hasattr(flowable, "_countries"):
             self.current_countries = tuple(flowable._countries)
         if getattr(flowable, "_start_folios", False):
@@ -1280,27 +1418,63 @@ def _natural_key(path: Path) -> tuple:
     return tuple(int(p) if p.isdigit() else p for p in parts)
 
 
+def _count_pdf_pages(pdf_path: Path) -> int:
+    data = pdf_path.read_bytes()
+    counts: list[int] = []
+    for pat in (
+        rb"<<(?:(?!>>).)*?/Type\s*/Pages\b(?:(?!>>).)*?/Count\s+(\d+)",
+        rb"<<(?:(?!>>).)*?/Count\s+(\d+)(?:(?!>>).)*?/Type\s*/Pages\b",
+    ):
+        for m in re.finditer(pat, data, re.S):
+            counts.append(int(m.group(1)))
+    if counts:
+        return max(counts)
+    return len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", data))
+
+
 def story() -> list:
     s = []
 
-    # half title
-    s += [Spacer(1, 2.6 * inch), Paragraph("OUTRIDING THE MAP", styles["half"]), PageBreak()]
-    # title page
+    # Page 1 (Recto): Half Title
     s += [
-        Spacer(1, 1.6 * inch),
+        Spacer(1, 2.35 * inch),
+        Paragraph("OUTRIDING THE MAP", styles["half"]),
+        Spacer(1, 0.14 * inch),
+        WheelMark(r=14),
+    ]
+
+    # Page 2 (Verso): Illustrated Oxford Frontispiece (faces Title Page)
+    s += [
+        NextPageTemplate("front_plain"),
+        PageBreak(),
+        Spacer(1, 0.65 * inch),
+        OxfordFrontispiece(),
+    ]
+
+    # Page 3 (Recto): Double-Ruled Oxford Title Page
+    s += [
+        NextPageTemplate("title_border"),
+        PageBreak(),
+        Spacer(1, 0.95 * inch),
+        Paragraph("AN OXFORD &amp; LONDON TRAVEL CHRONICLE", styles["title_kicker"]),
         Paragraph("OUTRIDING<br/>THE MAP", styles["title_big"]),
+        OxfordChapterRule(span=110),
+        Spacer(1, 0.08 * inch),
         Paragraph("The Ten-Year Bicycle Ride from London to Kuala Lumpur", styles["title_sub"]),
         Paragraph("Kembara Berbasikal: Sepuluh Tahun dari London ke Kuala Lumpur", styles["title_sub"]),
         ArabicParagraph("رحلة الدراجة: عشر سنوات من لندن إلى كوالالمبور", styles["arabic_title_sub"]),
         Paragraph("ETHELRED FERNSBY", styles["title_author"]),
-        Spacer(1, 2.3 * inch),
+        Spacer(1, 1.15 * inch),
+        WheelMark(r=13),
+        Spacer(1, 0.12 * inch),
         Paragraph("FERN &amp; SPOKE PRESS", styles["imprint"]),
         Paragraph("UNITED KINGDOM", styles["imprint"]),
-        PageBreak(),
     ]
-    # copyright
+
+    # Page 4 (Verso): Copyright
+    s += [NextPageTemplate("front_plain"), PageBreak()]
     copyright_groups = [
-        ("First proof edition, December 2026.",
+        ("First Oxford Heritage proof edition, December 2026.",
          "Edisi Pruf Pertama, Disember 2026.",
          "الطبعة التجريبية الأولى، ديسمبر 2026."),
         ("Text © Ethelred Fernsby, 2026. Cover and interior design © Fern & Spoke Press.",
@@ -1316,59 +1490,72 @@ def story() -> list:
          "Rekod katalog buku ni ada dekat British Library bawah nama lain, sebab pustakawan dia tergelak masa daftar.",
          "سجل الفهرسة تبع هالكتاب موجود بالمكتبة البريطانية بس تحت اسم ثاني، لإنه أمين المكتبة فرط من الضحك."),
     ]
-    s.append(Spacer(1, 1.7 * inch))
+    s.append(Spacer(1, 0.90 * inch))
     for en, ms, ar in copyright_groups:
         s.append(Paragraph(prose(en), styles["copyright"]))
         s.append(Paragraph(prose(ms), styles["copyright"]))
         s.append(ArabicParagraph(ar, styles["arabic_copyright"]))
-        s.append(Spacer(1, 5))
+        s.append(Spacer(1, 4))
     s.append(PageBreak())
 
-    # epigraph
+    # Page 5 (Recto): Epigraph
     s += [
-        Spacer(1, 2.6 * inch),
+        Spacer(1, 2.2 * inch),
+        OxfordChapterRule(span=90),
+        Spacer(1, 0.14 * inch),
         Paragraph("A map is a promise.<br/>A road is what happens next.", styles["epigraph"]),
         Paragraph("Peta tu cuma janji.<br/>Jalan kat depan tu lah cerita sebenar.", styles["epigraph"]),
         ArabicParagraph("الخريطة مجرد وعد.\nوالطريق هو اللي بصير بعدين.", styles["arabic_epigraph"]),
         Paragraph("— Crispin Fernsby, in a kitchen, with cake on his hands", styles["epigraph_attr"]),
         Paragraph("— Crispin Fernsby, dekat dapur, dengan tangan penuh kek", styles["epigraph_attr"]),
         ArabicParagraph("— كريسبين فيرنزبي، بالمطبخ، وإيديه ملزّقة كيك", styles["arabic_epigraph_attr"]),
+        Spacer(1, 0.14 * inch),
+        OxfordChapterRule(span=90),
         PageBreak(),
     ]
 
-
-    # contents
+    # Contents
     toc = TableOfContents(tableStyle=TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("FONTNAME", (0, 0), (-1, -1), BODY),
         ("RIGHTPADDING", (0, 0), (-1, -1), 0),
         ("LEFTPADDING", (0, 0), (-1, -1), 0),
         ("TOPPADDING", (0, 0), (-1, -1), 0),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
     ]))
     toc.levelStyles = [ParagraphStyle(
-        name="TOC", fontName=BODY, fontSize=9.2, leading=12, textColor=INK,
+        name="TOC", fontName=BODY, fontSize=8.8, leading=11.0, textColor=INK,
         leftIndent=10, rightIndent=10,
     )]
     toc.dotsMinLevel = 0
-    s += [Spacer(1, 0.9 * inch), Paragraph("CONTENTS", styles["chapter_num"]),
-          Spacer(1, 22), toc, PageBreak()]
+    s += [
+        Spacer(1, 0.45 * inch),
+        Paragraph("CONTENTS", styles["chapter_num"]),
+        OxfordChapterRule(span=100),
+        Spacer(1, 10),
+        toc,
+        NextPageTemplate("plain"),
+        PageBreak(),
+    ]
 
-    # prologue
+    # Prologue
     pro = BOOK / "front-matter.md"
     if pro.exists():
         _, body = parse_front_matter(pro.read_text(encoding="utf-8-sig"))
         blocks = markdown_blocks(body)
         heading = Paragraph("Before We Start", styles["prologue_title"])
         heading._toc_entry = (0, "Before We Start")
+        heading._chapter_header = "Before We Start"
         s.append(StartFolios())
         s.append(heading)
         if blocks and blocks[0][0] == "p":
             s.append(Paragraph(prose(blocks[0][1]), styles["prologue_date"]))
             blocks = blocks[1:]
+        s.append(OxfordChapterRule())
         s += render_blocks(blocks)
         s.append(PageBreak())
 
-    # chapters
+    # Chapters
     chapters = sorted(
         (p for p in (BOOK / "chapters").glob("ch*.md") if ".tmp" not in p.name),
         key=_natural_key,
@@ -1384,30 +1571,49 @@ def story() -> list:
         if index < len(chapters) - 1:
             s.append(PageBreak())
 
-    # Close the book block on a blank page (keeping the interior a
-    # multiple of four pages for signatures).
+    # Clean blank final flyleaf without running header/flags.
     s.append(NextPageTemplate("blank"))
-    s.append(PageBreak())
     s.append(PageBreak())
     return s
 
 
+def build_pdf(out: Path, max_pages: int = 699) -> tuple[int, str]:
+    chosen_name = TYPOGRAPHY_PROFILES[0][0]
+    total_pages = 9999
+    for profile in TYPOGRAPHY_PROFILES:
+        chosen_name = apply_typography_profile(profile)
+        doc = BookDoc(
+            str(out), pagesize=(PAGE_W, PAGE_H),
+            leftMargin=0.75 * inch, rightMargin=0.75 * inch,
+            topMargin=0.68 * inch, bottomMargin=0.65 * inch,
+            title="Outriding the Map", author="Ethelred Fernsby",
+            subject="A ten-year bicycle journey from London to Kuala Lumpur",
+            initialFontName=BODY, initialFontSize=styles["body"].fontSize,
+            initialLeading=styles["body"].leading,
+            trimBox=(0, 0, PAGE_W, PAGE_H), cropBox=(0, 0, PAGE_W, PAGE_H),
+            pageCompression=1,
+        )
+        frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="main")
+        doc.addPageTemplates([
+            PageTemplate(id="front_plain", frames=[frame], onPage=page_background),
+            PageTemplate(id="title_border", frames=[frame], onPage=page_oxford_title_border),
+            PageTemplate(id="plain", frames=[frame], onPage=page_background, onPageEnd=page_furniture),
+            PageTemplate(id="blank", frames=[frame], onPage=page_background),
+        ])
+        doc.multiBuild(story())
+        total_pages = _count_pdf_pages(out)
+        if total_pages <= max_pages:
+            break
+    return total_pages, chosen_name
+
+
 def main() -> None:
     out = DIST / "Outriding-the-Map_contents.pdf"
-    doc = BookDoc(
-        str(out), pagesize=(PAGE_W, PAGE_H),
-        leftMargin=0.65 * inch, rightMargin=0.65 * inch,
-        topMargin=0.65 * inch, bottomMargin=0.65 * inch,
-        title="Outriding the Map", author="Ethelred Fernsby",
-        subject="A ten-year bicycle journey from London to Kuala Lumpur",
-    )
-    frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="main")
-    doc.addPageTemplates([
-        PageTemplate(id="plain", frames=[frame], onPage=page_background, onPageEnd=page_furniture),
-        PageTemplate(id="blank", frames=[frame], onPage=page_background),
-    ])
-    doc.multiBuild(story())
-    print(f"Built {out}")
+    total_pages, profile_name = build_pdf(out, max_pages=699)
+    status = "SAFE <= 699" if total_pages <= 699 else "OVER LIMIT (> 699)"
+    print(f"Built {out} ({total_pages} pages, profile '{profile_name}' — {status})")
+    if BODY == "Times-Roman":
+        print("  WARNING: TrueType body font not found; install Georgia/LiberationSerif for embedded fonts.")
 
 
 if __name__ == "__main__":

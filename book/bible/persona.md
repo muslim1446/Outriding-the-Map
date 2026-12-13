@@ -19,7 +19,7 @@ This file is the continuity source of truth. Every chapter must agree with it, o
 ## Family
 
 - **Father: Crispin Fernsby**, 42 at departure. History teacher at a secondary school in Tottenham; resigned February 2016 citing stress and a childhood dream of travel. Warm, stubborn, quietly sad sometimes. Keeps maps. Grew up with a father who was a postman and a xenophobe; Crispin went to Kuala Lumpur at age eight (1982) with an aunt and came back changed. He is not a saint: he loses his temper, overspends on bicycle parts, and keeps his own fears quiet.
-- **Mother: Rosamund Fernsby**, 40 at departure. Primary school teacher (Year 4) in Camden. Practical, dry, loving. Stays in London because of her job. Joins them in school holidays (summer 2016, Christmas 2016 in Naples, summer 2017 in the Balkans, etc.). Sends parcels with socks, biscuits, and lesson plans. The reader should feel her absence.
+- **Mother: Rosamund Fernsby**, 40 at departure. Primary school teacher (Year 4) in Camden. Practical, dry, loving. Stays in London because of her job. Joins them in school holidays (summer 2016, Christmas 2016 in Ljubljana, summer 2017 in the Balkans, etc.). Sends parcels with socks, biscuits, and lesson plans. The reader should feel her absence.
 - **Grandfather: Arthur Fernsby**, Ethelred's namesake, in his seventies, lives in Ipswich. Postman, ex-soldier, prejudiced in a casual, generational way. Not a monster; complicated. Ethelred phones him sometimes. He dies? (Decision pending; do not contradict later without updating.)
 - **Maternal grandmother: Nana June**, lives in Devon. Sends terrible hand-knitted jumpers that become beloved.
 
@@ -32,13 +32,13 @@ This file is the continuity source of truth. Every chapter must agree with it, o
 ## Ledger (running)
 
 - **Dover the dinosaur**: won at the Faversham tombola, July 2016. Given to Emir in Sarajevo, April 2017. Ethelred misses him; no replacement.
-- **The Correct Chart**: rewritten in Bled at the end of Part One as "the Less Correct Chart". Kept in the notebooks.
+- **The Correct Chart**: rewritten in Bled (ch13) as "the Less Correct Chart". Kept in the notebooks.
 
 ## Bicycles
 
 - Ethelred starts on a tagalong attached to Dad's touring bike: a yellow tag-along the colour of a bruised banana.
 - Dad: a steel touring bike, green, named *The Camel*.
-- Ethelred's first own bicycle: a red second-hand Dawes, bought in Canterbury? (Check chapter.)
+- Ethelred's first own bicycle: got in Osh, Kyrgyzstan (ch32), August 2019. The tagalong is retired there.
 - Later: repairs, thefts, a snapped frame in Tajikistan, etc. Keep the ledger in `continuity.md`.
 
 ## Rules of the world
@@ -54,11 +54,13 @@ This file is the continuity source of truth. Every chapter must agree with it, o
 | Phase | Dates | Age | Book part |
 |---|---|---|---|
 | Diary begins | Mar 2016 | 6 | Prologue |
-| UK to Slovenia | Jul 2016 - Jun 2017 | 6-7 | Part One |
-| Balkans | Jun 2017 - May 2018 | 7-8 | Part Two |
-| Anatolia, Caucasus, Persia | May 2018 - Nov 2019 | 8-9 | Part Three |
-| Central Asia, Pamirs, pandemic | Nov 2019 - Dec 2021 | 9-11 | Part Four |
-| Siberia, Mongolia, China | 2022 - 2023 | 12-13 | Part Five |
-| Southeast Asia to KL | 2024 - 12 Dec 2026 | 14-16 | Part Six |
+| UK to Slovenia | Mar 2016 - Oct 2016 | 6 | Part One (ch01-13) |
+| Balkans | Apr 2017 - Jun 2017 | 7 | Part Two (ch14-19) |
+| Anatolia, Caucasus, Persia | Jul 2017 - May 2019 | 7-9 | Part Three (ch20-27) |
+| Central Asia, Pamirs, pandemic | May 2019 - Jun 2022 | 9-12 | Part Four (ch28-34) |
+| Northern detour, Mongolia, China | Jun 2022 - Jul 2023 | 12-13 | Part Five (ch35-40) |
+| Southeast Asia to KL | Jul 2023 - 12 Dec 2026 | 13-16 | Part Six (ch41-53) |
+
+Updated Dec 2026 to match the installed chapter part labels (the old table had drifted from the manuscript).
 
 The implausibility of a small child riding huge distances is handled by: tagalong then own bike, slow pace (60-80 km on good days, far less in mountains), rest days, trains/buses for dangerous or closed stretches, and a narrator who is honest that many kilometres were walked, pushed, or cried through.
