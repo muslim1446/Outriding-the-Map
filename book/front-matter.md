@@ -4,11 +4,11 @@
 
 :::tri
 
-EN This is a true book, which is a coward's way of saying it is mostly true and entirely honest.
+EN This is a true book. I have told it as straight as I could, and where memory bent, I have said so.
 
-MS Ini buku yang benar, iaitu cara pengecut mengatakan bahawa ia kebanyakannya benar dan sepenuhnya jujur.
+MS Ini buku yang benar. Saya ceritakan sejujur yang saya mampu, dan bila ingatan saya bengkok, saya beritahu.
 
-AR هاد كتاب حقيقي، واللي هي طريقة الجبان لما يقول إنه بأغلبه حقيقي وصادق بالكامل.
+AR هاد كتاب حقيقي. حكيته بأصدق ما قدرت، ووين ما ذاكرتي التوت، حكيت.
 
 EN I am sixteen. I have been travelling by bicycle since I was six, when my father decided that the best way to educate an insufferable child was to make him small in front of a very large world. He did not say that. He said it would be fun. He is a teacher, so he lies in an educational way.
 
