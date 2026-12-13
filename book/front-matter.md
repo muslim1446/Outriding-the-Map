@@ -1,4 +1,4 @@
-*Kuala Lumpur, 12 December 2026*
+Kuala Lumpur, 12 December 2026
 
 
 
@@ -8,7 +8,7 @@ EN This is a true book. I have told it as straight as I could, and where memory 
 
 MS Ini buku yang benar. Saya ceritakan sejujur yang saya mampu, dan bila ingatan saya bengkok, saya beritahu.
 
-AR هاد كتاب حقيقي. حكيته بأصدق ما قدرت، ووين ما ذاكرتي التوت، حكيت.
+AR هاد كتاب حقيقي. حكيته بأصدق ما قدرت، ووين ما ذاكرتي خانتني، حكيت.
 
 EN I am sixteen. I have been travelling by bicycle since I was six, when my father decided that the best way to educate an insufferable child was to make him small in front of a very large world. He did not say that. He said it would be fun. He is a teacher, so he lies in an educational way.
 
@@ -32,7 +32,7 @@ EN If you are twelve, this is for you. You are the only kind of reader I trust, 
 
 MS Kalau umur awak dua belas tahun, ini untuk awak. Awak satu-satunya jenis pembaca yang saya percaya, sebab awak masih berdebat dengan buku. Kalau awak orang dewasa yang mengharapkan catatan yang masuk akal tentang berbasikal dari London ke Kuala Lumpur, minta maaflah, ini buku tentang saya dan juga tentang jalan, dan saya belum lagi belajar macam mana nak ketepikan diri sendiri.
 
-AR إذا عمرك طناشر سنة، هاد إلك. إنت النوع الوحيد من القراء اللي بثق فيه، لأنك لسا بتجادل الكتب. إذا إنت شخص بالغ بتتمنى سرد منطقي عن السفر بالبسكليت من لندن لكوالالمبور، آسف أقولك إنه هاد كتاب عني متل ما هو عن الطريق، ولسا ما تعلمت كيف أستثني حالي.
+AR إذا عمرك طناشر سنة، هاد إلك. إنت النوع الوحيد من القراء اللي بثق فيه، لأنك لسا بتجادل الكتب. إذا إنت شخص بالغ بتتمنى سرد منطقي عن السفر بالبسكليت من لندن لكوالالمبور، آسف أقولك إنه هاد كتاب عني متل ما هو عن الطريق، ولسا ما تعلمت كيف أطلع حالي من القصة.
 
 EN A warning, then. I was wrong about nearly everything for a very long time. That is not the end of the story. It is the beginning of one, which is what makes it worth telling.
 
@@ -44,5 +44,5 @@ AR تحذير، إذن. كنت غلطان بكل شي تقريباً لفترة 
 
 
 
-*E. F.*
+E. F.
 

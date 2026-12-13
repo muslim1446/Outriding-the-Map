@@ -806,16 +806,19 @@ def _reshape_arabic(text: str) -> str:
 
 
 # A Latin run inside an Arabic paragraph must be isolated as one LTR unit.
-# We use the old Unicode LRE/PDF embedding pair (rather than LRI/PDI) because
-# python-bidi implements the pre-isolate UBA; get_display removes the controls
-# after it has ordered the line, so the PDF receives only ordinary glyphs.
+# Mask each run with a private-use character, run the bidi algorithm on the
+# Arabic skeleton, then restore the run verbatim. This guarantees the run can
+# never be reordered internally, regardless of the bidi library's embedding
+# support.
 _LTR_CORE_RE = re.compile(
     r"[A-Za-z0-9][A-Za-z0-9.,:;!?'\"/()&+\-–—]*"
     r"(?:\s+[A-Za-z0-9][A-Za-z0-9.,:;!?'\"/()&+\-–—]*)*"
 )
+_LTR_MASK_BASE = 0xE000
 
 
-def _isolate_ltr_runs(text: str) -> str:
+def _mask_ltr_runs(text: str) -> tuple[str, list[str]]:
+    runs: list[str] = []
     out: list[str] = []
     last = 0
     for match in _LTR_CORE_RE.finditer(text):
@@ -827,16 +830,20 @@ def _isolate_ltr_runs(text: str) -> str:
         if start < last:
             continue
         out.append(text[last:start])
-        out.append("\u202a" + text[start:end] + "\u202c")
+        runs.append(text[start:end])
+        out.append(chr(_LTR_MASK_BASE + len(runs) - 1))
         last = end
     out.append(text[last:])
-    return "".join(out)
+    return "".join(out), runs
 
 
 def _bidi_line(reshaped_line: str) -> str:
     from bidi.algorithm import get_display
-    prepared = _BIDI_STRIP_RE.sub("", reshaped_line)
-    visual = get_display(_isolate_ltr_runs(prepared), base_dir="R")
+    prepared = "\u200f" + _BIDI_STRIP_RE.sub("", reshaped_line)
+    masked, runs = _mask_ltr_runs(prepared)
+    visual = get_display(masked, base_dir="R")
+    for index, run in enumerate(runs):
+        visual = visual.replace(chr(_LTR_MASK_BASE + index), run)
     cleaned = _BIDI_STRIP_RE.sub("", visual)
     return re.sub(r" {2,}", " ", cleaned).strip(" ")
 
@@ -852,60 +859,74 @@ def arabic_text(text: str) -> str:
 
 def _wrap_arabic_lines(
     text: str, style: ParagraphStyle, avail_width: float,
-) -> tuple[list[str], list[tuple[str, bool]]]:
+) -> tuple[list[str], list[tuple[str, bool]], list[tuple[str, bool]]]:
     if not text or not text.strip():
-        return [], []
+        return [], [], []
     font_name, font_size = style.fontName, style.fontSize
     first_max_w = max(1.0, avail_width - style.leftIndent - style.rightIndent - style.firstLineIndent)
     later_max_w = max(1.0, avail_width - style.leftIndent - style.rightIndent)
     visual_lines: list[str] = []
     logical_lines: list[tuple[str, bool]] = []
+    actual_lines: list[tuple[str, bool]] = []
 
     for raw_para in text.splitlines():
         clean = re.sub(r"[ \t]+", " ", raw_para.strip(" \t\r\n"))
         if not clean:
             visual_lines.append("")
             logical_lines.append(("", True))
+            actual_lines.append(("", True))
             continue
-        words = [w for w in _reshape_arabic(clean).split(" ") if w]
-        if not words:
+        reshaped = [w for w in _reshape_arabic(clean).split(" ") if w]
+        original = clean.split()
+        if len(original) != len(reshaped):
+            original = reshaped[:]
+        pairs = list(zip(original, reshaped))
+        if not pairs:
             visual_lines.append("")
             logical_lines.append(("", True))
+            actual_lines.append(("", True))
             continue
-        current_words: list[str] = []
-        for word in words:
+        current: list[tuple[str, str]] = []
+        for orig_word, word in pairs:
             max_w = first_max_w if not visual_lines else later_max_w
-            candidate = current_words + [word]
+            candidate = [r for _, r in current] + [word]
             cand_logical = " ".join(candidate)
             if pdfmetrics.stringWidth(_bidi_line(cand_logical), font_name, font_size) <= max_w:
-                current_words = candidate
+                current.append((orig_word, word))
                 continue
-            if current_words:
-                cur_logical = " ".join(current_words)
+            if current:
+                cur_logical = " ".join(r for _, r in current)
+                cur_actual = " ".join(o for o, _ in current)
                 visual_lines.append(_bidi_line(cur_logical))
                 logical_lines.append((cur_logical, False))
-                current_words = []
+                actual_lines.append((cur_actual, False))
+                current = []
                 max_w = later_max_w
             if pdfmetrics.stringWidth(_bidi_line(word), font_name, font_size) <= max_w:
-                current_words = [word]
+                current = [(orig_word, word)]
             else:
                 chunk = ""
+                first_chunk = True
                 for ch in word:
                     test = chunk + ch
                     if chunk and pdfmetrics.stringWidth(_bidi_line(test), font_name, font_size) > max_w:
                         visual_lines.append(_bidi_line(chunk))
                         logical_lines.append((chunk, False))
+                        actual_lines.append((orig_word if first_chunk else "", False))
+                        first_chunk = False
                         max_w = later_max_w
                         chunk = ch
                     else:
                         chunk = test
                 if chunk:
-                    current_words = [chunk]
-        if current_words:
-            cur_logical = " ".join(current_words)
+                    current = [(orig_word if first_chunk else "", chunk)]
+        if current:
+            cur_logical = " ".join(r for _, r in current)
+            cur_actual = " ".join(o for o, _ in current)
             visual_lines.append(_bidi_line(cur_logical))
             logical_lines.append((cur_logical, True))
-    return visual_lines, logical_lines
+            actual_lines.append((cur_actual, True))
+    return visual_lines, logical_lines, actual_lines
 
 
 def _join_logical_chunks(chunks: list[tuple[str, bool]]) -> str:
@@ -923,6 +944,7 @@ class ArabicParagraph(Flowable):
     def __init__(self, text: str, style: ParagraphStyle, *,
                  _lines: list[str] | None = None,
                  _logical_lines: list[tuple[str, bool]] | None = None,
+                 _actual_lines: list[tuple[str, bool]] | None = None,
                  _wrapped_width: float | None = None):
         super().__init__()
         self.text = text
@@ -930,11 +952,13 @@ class ArabicParagraph(Flowable):
         self._fixed_lines = _lines is not None
         self._lines = list(_lines) if _lines is not None else []
         self._logical_lines = list(_logical_lines) if _logical_lines is not None else []
+        self._actual_lines = list(_actual_lines) if _actual_lines is not None else []
         self._wrapped_width = _wrapped_width
 
     def wrap(self, availWidth: float, availHeight: float) -> tuple[float, float]:
         if not self._fixed_lines or self._wrapped_width != availWidth:
-            self._lines, self._logical_lines = _wrap_arabic_lines(self.text, self.style, availWidth)
+            self._lines, self._logical_lines, self._actual_lines = _wrap_arabic_lines(
+                self.text, self.style, availWidth)
             self._wrapped_width = availWidth
         self.width = availWidth
         self.height = len(self._lines) * self.style.leading
@@ -963,7 +987,8 @@ class ArabicParagraph(Flowable):
                 return []
         p1 = ArabicParagraph(
             _join_logical_chunks(self._logical_lines[:s]) or self.text, self.style,
-            _lines=lines[:s], _logical_lines=self._logical_lines[:s], _wrapped_width=self.width,
+            _lines=lines[:s], _logical_lines=self._logical_lines[:s],
+            _actual_lines=self._actual_lines[:s], _wrapped_width=self.width,
         )
         p1.width, p1.height = self.width, s * leading
         style2 = deepcopy(self.style) if self.style.firstLineIndent != 0 else self.style
@@ -971,7 +996,8 @@ class ArabicParagraph(Flowable):
             style2.firstLineIndent = 0
         p2 = ArabicParagraph(
             _join_logical_chunks(self._logical_lines[s:]), style2,
-            _lines=lines[s:], _logical_lines=self._logical_lines[s:], _wrapped_width=self.width,
+            _lines=lines[s:], _logical_lines=self._logical_lines[s:],
+            _actual_lines=self._actual_lines[s:], _wrapped_width=self.width,
         )
         p2.width, p2.height = self.width, (n - s) * leading
         return [p1, p2]
@@ -1015,6 +1041,73 @@ class ArabicParagraph(Flowable):
         c.restoreState()
 
 
+_IMAGE_LINE_RE = re.compile(r"^!\[([^\]]*)\]\(\s*(\S+?)\s*\)$")
+
+
+def resolve_asset(src: str) -> Path:
+    """Resolve an image path written in a chapter file.
+
+    Relative paths are tried against the book directory first, then the
+    project root, so the manuscript stays portable across machines.
+    """
+    p = Path(src)
+    if p.is_absolute():
+        return p
+    for base in (BOOK, ROOT):
+        candidate = base / p
+        if candidate.exists():
+            return candidate
+    return BOOK / p
+
+
+class BookFigure(Flowable):
+    """A centred photographic plate sized to professional print standards.
+
+    The plate never exceeds the text measure and is never enlarged past
+    300 dpi, so it stays sharp on press. One body line of air above and
+    below keeps the text-image rhythm even across openings.
+    """
+
+    MIN_DPI = 300.0
+    SPACE_BEFORE = 12.5
+    SPACE_AFTER = 12.5
+
+    def __init__(self, path: Path, alt: str = ""):
+        super().__init__()
+        self.path = Path(path)
+        self.alt = alt
+        self._reader = None
+        self._px_w = 1
+        self._px_h = 1
+        self.draw_w = 0.0
+        self.draw_h = 0.0
+
+    def _ensure_image(self) -> None:
+        if self._reader is None:
+            from reportlab.lib.utils import ImageReader
+            self._reader = ImageReader(str(self.path))
+            self._px_w, self._px_h = self._reader.getSize()
+
+    def wrap(self, availWidth, availHeight):
+        self._ensure_image()
+        width = min(availWidth, self._px_w * 72.0 / self.MIN_DPI)
+        height = width * self._px_h / float(self._px_w)
+        room = availHeight - self.SPACE_BEFORE - self.SPACE_AFTER
+        if room > 36.0 and height > room:
+            height = room
+            width = height * self._px_w / float(self._px_h)
+        self.draw_w, self.draw_h = width, height
+        self.width = availWidth
+        self.height = self.SPACE_BEFORE + height + self.SPACE_AFTER
+        return self.width, self.height
+
+    def draw(self):
+        c = self.canv
+        x = (self.width - self.draw_w) / 2.0
+        y = self.height - self.SPACE_BEFORE - self.draw_h
+        c.drawImage(self._reader, x, y, self.draw_w, self.draw_h)
+
+
 def markdown_blocks(body: str) -> list:
     blocks = []
     lines = body.splitlines()
@@ -1022,6 +1115,11 @@ def markdown_blocks(body: str) -> list:
     while i < len(lines):
         line = lines[i]
         if not line.strip():
+            i += 1
+            continue
+        image = _IMAGE_LINE_RE.match(line.strip())
+        if image:
+            blocks.append(("image", (image.group(1), image.group(2))))
             i += 1
             continue
         if line.startswith("```"):
@@ -1040,10 +1138,15 @@ def markdown_blocks(body: str) -> list:
             while i < len(lines) and not lines[i].startswith(":::"):
                 stripped = lines[i].strip()
                 if stripped:
+                    image = _IMAGE_LINE_RE.match(stripped)
+                    if image:
+                        items.append(("IMG", (image.group(1), image.group(2))))
+                        i += 1
+                        continue
                     m = re.match(r"^(EN|MS|AR):?\s+(.*)$", stripped)
                     if m:
                         items.append((m.group(1), m.group(2)))
-                    elif items:
+                    elif items and items[-1][0] != "IMG":
                         prev_lang, prev_text = items[-1]
                         items[-1] = (prev_lang, f"{prev_text} {stripped}")
                 i += 1
@@ -1444,6 +1547,9 @@ def render_blocks(blocks: list, first_paragraph: bool = True) -> list:
             p = Paragraph(prose(payload), styles["section_title"])
             p._toc_entry = (0, prose(payload))
             out.append(p)
+        elif kind == "image":
+            alt, src = payload
+            out.append(BookFigure(resolve_asset(src), alt))
         elif kind == "quote":
             out.append(Paragraph(prose(payload), styles["quote"]))
         elif kind == "list":
@@ -1458,6 +1564,10 @@ def render_blocks(blocks: list, first_paragraph: bool = True) -> list:
                     group.append(Paragraph(prose(text), styles["body"]))
                 elif lang == "MS":
                     group.append(Paragraph(prose(text), styles["malay"]))
+                elif lang == "IMG":
+                    alt, src = text
+                    group.append(BookFigure(resolve_asset(src), alt))
+                    continue
                 else:
                     group.append(ArabicParagraph(text, styles["arabic"]))
                 group.append(Spacer(1, 1.5))
@@ -1517,7 +1627,7 @@ def _count_pdf_pages(pdf_path: Path) -> int:
     return len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", data))
 
 
-def story() -> list:
+def story(pad_final: bool = False) -> list:
     s = []
 
     # Page 1 (Recto): Half Title
@@ -1594,6 +1704,7 @@ def story() -> list:
         ArabicParagraph("الخريطة وعد.\nوالطريق هو اللي بيصير بعدها.", styles["arabic_epigraph"]),
         Paragraph("— Crispin Fernsby, in a kitchen, with cake on his hands", styles["epigraph_attr"]),
         ArabicParagraph("— كريسبن فيرنزبي، بالمطبخ، وإيديه فيها كيك", styles["arabic_epigraph_attr"]),
+        Paragraph("— Crispin Fernsby, di dapur, dengan kek di tangannya", styles["epigraph_attr"]),
         Spacer(1, 0.14 * inch),
         OxfordChapterRule(span=90),
         PageBreak(),
@@ -1664,6 +1775,9 @@ def story() -> list:
     # Clean blank final flyleaf without running header/flags.
     s.append(NextPageTemplate("blank"))
     s.append(PageBreak())
+    if pad_final:
+        # Materialise the final blank leaf so the print count stays even.
+        s.append(Spacer(1, 1))
     return s
 
 
@@ -1677,27 +1791,32 @@ def build_pdf(out: Path, max_pages: int = 699) -> tuple[int, str]:
     try:
         for profile in TYPOGRAPHY_PROFILES:
             chosen_name = apply_typography_profile(profile)
-            doc = BookDoc(
-                str(work), pagesize=(PAGE_W, PAGE_H),
-                leftMargin=0.75 * inch, rightMargin=0.75 * inch,
-                topMargin=0.68 * inch, bottomMargin=0.65 * inch,
-                title="Outriding the Map", author="Ethelred Fernsby",
-                subject="A ten-year bicycle journey from London to Kuala Lumpur",
-                initialFontName=BODY, initialFontSize=styles["body"].fontSize,
-                initialLeading=styles["body"].leading,
-                trimBox=(0, 0, PAGE_W, PAGE_H), cropBox=(0, 0, PAGE_W, PAGE_H),
-                pageCompression=1,
-            )
-            frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="main")
-            doc.addPageTemplates([
-                PageTemplate(id="front_plain", frames=[frame], onPage=page_background),
-                PageTemplate(id="title_border", frames=[frame], onPage=page_oxford_title_border),
-                PageTemplate(id="plain", frames=[frame], onPage=page_background, onPageEnd=page_furniture),
-                PageTemplate(id="blank", frames=[frame], onPage=page_background),
-            ])
-            doc.multiBuild(story())
-            total_pages = _count_pdf_pages(work)
-            if total_pages <= max_pages:
+            for pad_final in (False, True):
+                if work.exists():
+                    work.unlink()
+                doc = BookDoc(
+                    str(work), pagesize=(PAGE_W, PAGE_H),
+                    leftMargin=0.75 * inch, rightMargin=0.75 * inch,
+                    topMargin=0.68 * inch, bottomMargin=0.65 * inch,
+                    title="Outriding the Map", author="Ethelred Fernsby",
+                    subject="A ten-year bicycle journey from London to Kuala Lumpur",
+                    initialFontName=BODY, initialFontSize=styles["body"].fontSize,
+                    initialLeading=styles["body"].leading,
+                    trimBox=(0, 0, PAGE_W, PAGE_H), cropBox=(0, 0, PAGE_W, PAGE_H),
+                    pageCompression=1,
+                )
+                frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="main")
+                doc.addPageTemplates([
+                    PageTemplate(id="front_plain", frames=[frame], onPage=page_background),
+                    PageTemplate(id="title_border", frames=[frame], onPage=page_oxford_title_border),
+                    PageTemplate(id="plain", frames=[frame], onPage=page_background, onPageEnd=page_furniture),
+                    PageTemplate(id="blank", frames=[frame], onPage=page_background),
+                ])
+                doc.multiBuild(story(pad_final=pad_final))
+                total_pages = _count_pdf_pages(work)
+                if total_pages <= max_pages and total_pages % 2 == 0:
+                    break
+            if total_pages <= max_pages and total_pages % 2 == 0:
                 break
         os.replace(work, out)
         return total_pages, chosen_name
@@ -3584,6 +3703,8 @@ def _layout_audit_errors(pdf_path: Path) -> list[str]:
     if "Day 706" not in texts[-1] and "Day 706" not in texts[-2]:
         errors.append("final Day 706 log is missing from the last opening")
     last = texts[-1]
+    if not last.strip() and len(texts) > 1:
+        last = texts[-2]
     if "fiction" not in last or "invent to get home" not in last:
         errors.append("the final page is not the fiction reveal")
     return errors
