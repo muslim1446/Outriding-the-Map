@@ -3549,13 +3549,13 @@ _ROUTE_GUARD = {
     "ch17.md": "Day 53   95 km",
     "ch19.md": "Day 65   75 km",
     "ch20.md": "Day 81      48 km",
-    "ch23.md": "Day 93   185 km",
-    "ch24.md": "Day 101  70 km",
-    "ch25.md": "Day 107  130 km",
-    "ch27.md": "Day 126  185 km",
-    "ch31.md": "Day 162  50 km",
-    "ch36.md": "Day 191  160 km",
-    "ch41.md": "Day 237  55 km",
+    "ch23.md": "Day 101   185 km",
+    "ch24.md": "Day 109  70 km",
+    "ch25.md": "Day 115  130 km",
+    "ch27.md": "Day 134  185 km",
+    "ch31.md": "Day 170  50 km",
+    "ch36.md": "Day 199  160 km",
+    "ch41.md": "Day 245  55 km",
 }
 
 
@@ -3599,8 +3599,8 @@ def _content_audit_errors() -> list[str]:
             errors.append(f"route ledger is missing Day {day}")
         elif len(ledger[day]) > 1:
             errors.append(f"route ledger repeats Day {day}: {ledger[day]}")
-    if ledger and max(ledger) != 706:
-        errors.append(f"route ledger ends at Day {max(ledger)}, not Day 706")
+    if ledger and max(ledger) != 714:
+        errors.append(f"route ledger ends at Day {max(ledger)}, not Day 714")
 
     for token in _CONTENT_GUARD:
         if token in text:
@@ -3698,10 +3698,10 @@ def _layout_audit_errors(pdf_path: Path) -> list[str]:
         errors.append(f"Part I must open on a recto (found page {part_one})")
     if before != 8:
         errors.append(f"Before We Start  must start on page 8 (found {before})")
-    if "Day 561" in "\n".join(texts) and sum(t.count("Day 561") for t in texts) != 1:
-        errors.append("Day 561 appears more than once in the compiled interior")
-    if "Day 706" not in texts[-1] and "Day 706" not in texts[-2]:
-        errors.append("final Day 706 log is missing from the last opening")
+    if "Day 569" in "\n".join(texts) and sum(t.count("Day 569") for t in texts) != 1:
+        errors.append("Day 569 appears more than once in the compiled interior")
+    if "Day 714" not in texts[-1] and "Day 714" not in texts[-2]:
+        errors.append("final Day 714 log is missing from the last opening")
     last = texts[-1]
     if not last.strip() and len(texts) > 1:
         last = texts[-2]
@@ -3772,8 +3772,8 @@ COVER
 
 EDITORIAL LEDGER
   Route day ledger  : Days 1-{max(ledger)} present exactly once (no gaps, no duplicates)
-  Day semantics     : numbered travel days only; winters, visas, monsoon and family
-                      stays are calendar time and are not numbered
+  Day semantics     : riding days are numbered; long stays are recorded in
+                      blocks where logged; rest days are not numbered
   Arabic-Latin BiDi : {len(runs)} embedded Latin runs checked in the compiled PDF;
                       0 reversals, 0 live BiDi controls, 0 U+FFFD
   Malaysian Malay   : dialect guard list passed (no Indonesian/formal drift)
