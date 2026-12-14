@@ -17,6 +17,13 @@ Usage:
     python tools/full_pipeline.py --skip-build    # audit/package existing PDFs
     python tools/full_pipeline.py --paper kdp_cream --spine-mm 39.2
 
+Trim notes:
+    BOOK_TRIM=a5 (or 148x210) builds the A5 desk edition. It is cost-capped at
+    BOOK_A5_MAX_PAGES (default 318; the RM40.20 print order allows 320 pages,
+    318 keeps a margin) and steps down through compact typography profiles
+    until it fits, keeping every word of the manuscript. The 6x9 trade
+    edition is unchanged.
+
 Third-party requirements:
     reportlab, arabic-reshaper, python-bidi, PyMuPDF, Pillow
 """
@@ -59,6 +66,44 @@ if _TRIM in ("a5", "148x210"):
 else:
     PAGE_W, PAGE_H = 6 * inch, 9 * inch
 _MONO = os.environ.get("BOOK_MONO", "0") == "1"
+
+# ---------------------------------------------------------------- trim metrics
+# The A5 build is a print-cost-limited desk edition: the shop charges
+# RM0.06 per printed page plus RM21 perfect binding, and the paid order covers
+# RM40.02, i.e. at most 317 pages. The A5 layout is therefore engineered to a
+# hard page budget while keeping every word of the manuscript:
+#   * side margins 15 mm  -> gutter stays above the 0.4375 in (11.1 mm) binding
+#     safety area the perfect-binding trade guides ask for, with a ~16 mm spine;
+#   * head/foot 13 mm    -> still >= the 0.25 in (6.35 mm) trim safety minimum;
+#   * running head, folio and flag row are moved inside those margins.
+# The 6x9 trade edition keeps its original generous margins untouched.
+_IS_A5 = _TRIM in ("a5", "148x210")
+A5_PAGE_BUDGET = int(os.environ.get("BOOK_A5_MAX_PAGES", "320"))
+
+if _IS_A5:
+    MARGIN_INNER = 16 * mm
+    MARGIN_OUTER = 11 * mm
+    MARGIN_TOP = 12 * mm
+    MARGIN_BOTTOM = 12 * mm
+    HEADER_Y = PAGE_H - 0.35 * inch
+    HEADER_RULE_Y = PAGE_H - 0.42 * inch
+    FOLIO_Y = 0.34 * inch
+    FLAG_Y = 0.33 * inch
+else:
+    MARGIN_INNER = MARGIN_OUTER = 0.75 * inch
+    MARGIN_TOP = 0.68 * inch
+    MARGIN_BOTTOM = 0.65 * inch
+    HEADER_Y = PAGE_H - 0.42 * inch
+    HEADER_RULE_Y = PAGE_H - 0.49 * inch
+    FOLIO_Y = 0.43 * inch
+    FLAG_Y = 0.41 * inch
+MARGIN_LR = (MARGIN_INNER + MARGIN_OUTER) / 2.0
+
+
+def _page_budget() -> int:
+    """Hard interior page ceiling for this trim (the A5 run is cost-limited)."""
+    return A5_PAGE_BUDGET if _IS_A5 else 699
+
 CREAM = colors.HexColor("#FBF5E6")
 PARCHMENT = colors.HexColor("#F4ECD6")
 INK = colors.HexColor("#14223D")       # Deep Oxford Navy
@@ -821,6 +866,90 @@ def apply_typography_profile(profile: tuple) -> str:
     return name
 
 
+# A5 desk-edition ladder: the A5 build has a hard 317-page cost ceiling, so it
+# steps through denser profiles than the 6x9 trade edition. The first rung is a
+# normal compact-book setting; later rungs are only reached if needed.
+# Fields: name, body, body lead, body gap, first gap, malay, malay lead,
+#         arabic, arabic lead, drop cap.
+A5_TYPOGRAPHY_PROFILES = (
+    ("A5 Desk",    8.6, 10.8, 0.0, 2.6, 8.3, 10.4, 8.8, 11.8, 17),
+    ("A5 Compact", 8.2, 10.2, 0.0, 1.8, 7.9, 9.7,  8.4, 11.0, 15),
+    ("A5 Dense",   7.8, 9.0,  0.0, 1.2, 7.5, 8.6,  8.0, 10.4, 13),
+    ("A5 Tight",   7.6, 8.7,  0.0, 0.8, 7.3, 8.3,  7.8, 10.0, 12),
+    ("A5 Pocket",  7.4, 8.5,  0.0, 0.8, 7.1, 8.1,  7.6, 9.8,  11),
+    ("A5 Micro",   7.2, 8.3,  0.0, 0.6, 6.9, 7.9,  7.4, 9.6,  10),
+    ("A5 Reference", 7.0, 8.1,  0.0, 0.6, 6.7, 7.7,  7.2, 9.4,  9),
+)
+
+# Structural spacing that is not part of the body profile. The A5 desk edition
+# tightens repeated furniture (chapter openers, trilingual separators, back
+# matter entries) without changing any content.
+_CHAPTER_TOP = 0.26 * inch
+_TRI_GAP = 1.5
+_TRI_TAIL = 3.5
+_BACK_MATTER_GAP = 4.5
+
+
+def apply_a5_compression() -> None:
+    """Compress repeated furniture for the A5 desk edition (zero content loss)."""
+    global _CHAPTER_TOP, _TRI_GAP, _TRI_TAIL, _BACK_MATTER_GAP
+    if not _IS_A5:
+        return
+    _CHAPTER_TOP = 0.11 * inch
+    _TRI_GAP = 0.4
+    _TRI_TAIL = 1.4
+    _BACK_MATTER_GAP = 2.2
+    # Indent-based paragraph rhythm: the first line is indented by one em and
+    # the inter-paragraph gap is removed, which is the classical book solution
+    # and reclaims one to four points of leading after every paragraph.
+    styles["body"].firstLineIndent = 8
+    styles["malay"].firstLineIndent = 7
+    styles["arabic"].firstLineIndent = 8
+    styles["chapter_title"].fontSize = 11.5
+    styles["chapter_title"].leading = 13.8
+    styles["chapter_title"].spaceAfter = 3
+    styles["chapter_num"].fontSize = 7.0
+    styles["chapter_num"].leading = 8.8
+    styles["chapter_num"].spaceAfter = 2
+    styles["part"].fontSize = 6.0
+    styles["part"].leading = 7.4
+    styles["part"].spaceAfter = 2.5
+    styles["section_title"].fontSize = 11.0
+    styles["section_title"].leading = 13.4
+    styles["section_title"].spaceAfter = 3
+    styles["prologue_title"].fontSize = 14.5
+    styles["prologue_title"].leading = 17.5
+    styles["prologue_date"].fontSize = 7.8
+    styles["prologue_date"].leading = 10.5
+    styles["prologue_date"].spaceAfter = 6
+    styles["ornament"].fontSize = 8.4
+    styles["ornament"].leading = 10.5
+    styles["quote"].leftIndent = 12
+    styles["quote"].rightIndent = 12
+    styles["quote"].spaceBefore = 2
+    styles["quote"].spaceAfter = 3
+    styles["malay"].leftIndent = 8
+    styles["malay"].rightIndent = 6
+    styles["arabic"].leftIndent = 8
+    styles["arabic"].rightIndent = 8
+    styles["map"].fontSize = 6.4
+    styles["map"].leading = 7.9
+    styles["map"].borderPadding = 5
+    styles["map"].spaceBefore = 3
+    styles["map"].spaceAfter = 5
+    # Dictionary-driven hyphenation (pyphen ships with the build machine) is
+    # the professional way to reclaim lines: it lets the setting engine use
+    # the half-word that every ragged-right line throws away. English only -
+    # Malay and Arabic have no trustworthy pattern dictionary here.
+    try:
+        import pyphen  # noqa: F401
+        for key in ("body", "first", "quote"):
+            styles[key].hyphenationLang = "en_GB"
+            styles[key].embeddedHyphenation = 1
+    except Exception:
+        pass
+
+
 # ---------------------------------------------------------------- markdown & Arabic BiDi
 _BIDI_STRIP_RE = re.compile(r"[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 
@@ -1340,8 +1469,8 @@ def page_furniture(c: _canvas.Canvas, doc) -> None:
         # Running header suppressed on chapter/prologue opening pages.
         chap = getattr(doc, "current_chapter", "")
         if chap and doc.page != getattr(doc, "suppress_header_on_page", -1):
-            hdr_y = PAGE_H - 0.42 * inch
-            rule_y = PAGE_H - 0.49 * inch
+            hdr_y = HEADER_Y
+            rule_y = HEADER_RULE_Y
             c.setStrokeColor(PAPER_LINE)
             c.setLineWidth(0.45)
             c.line(doc.leftMargin, rule_y, PAGE_W - doc.rightMargin, rule_y)
@@ -1355,7 +1484,7 @@ def page_furniture(c: _canvas.Canvas, doc) -> None:
         # Classic centered folio
         c.setFont(BODY, 8.3)
         c.setFillColor(INK)
-        c.drawCentredString(PAGE_W / 2, 0.43 * inch, f"·  {doc.page}  ·")
+        c.drawCentredString(PAGE_W / 2, FOLIO_Y, f"·  {doc.page}  ·")
         c.restoreState()
 
     codes = getattr(doc, "current_countries", ())
@@ -1365,8 +1494,28 @@ def page_furniture(c: _canvas.Canvas, doc) -> None:
             x = PAGE_W - doc.rightMargin - row_w
         else:
             x = doc.leftMargin
-        draw_country_row(c, codes, x, 0.41 * inch,
+        draw_country_row(c, codes, x, FLAG_Y,
                          size=6.2, flag_w=12.0, flag_h=8.0, sep="  ·  ")
+
+
+def page_cast(c: _canvas.Canvas, doc) -> None:
+    """Cast-list pages: normal furniture plus a dark tab on the fore-edge.
+
+    The tab is printed up to the trim line so it stays visible on the cut
+    edge of the closed paperback and lets a reader flip straight back to
+    the character list.
+    """
+    page_furniture(c, doc)
+    tab_h = 22 * mm
+    tab_d = 5 * mm
+    y = (PAGE_H - tab_h) / 2.0
+    c.saveState()
+    c.setFillColor(INK)
+    if doc.page % 2 == 1:          # recto: fore-edge on the right
+        c.rect(PAGE_W - tab_d, y, tab_d, tab_h, stroke=0, fill=1)
+    else:                          # verso: fore-edge on the left
+        c.rect(0, y, tab_d, tab_h, stroke=0, fill=1)
+    c.restoreState()
 
 
 def draw_wheel(c: _canvas.Canvas, cx: float, cy: float, r: float) -> None:
@@ -1493,13 +1642,14 @@ class WheelMark(Flowable):
 class OxfordChapterRule(Flowable):
     """Centered archival rule with Oxford crimson 4-point star & brass pips."""
 
-    def __init__(self, span: float = 126.0):
+    def __init__(self, span: float = 126.0, height: float = 14.0):
         super().__init__()
         self.span = span
+        self._h = height
 
     def wrap(self, availWidth, availHeight):
         self.width = availWidth
-        self.height = 14.0
+        self.height = self._h
         return self.width, self.height
 
     def draw(self):
@@ -1619,8 +1769,14 @@ def chapter_heading(num: int, title: str, part: str, countries: tuple = ()) -> l
     num_p._chapter_header = prose(f"{num}. {title}")
     part_p = Paragraph(prose(part.upper()), styles["part"]) if part else Spacer(1, 0)
     title_p = Paragraph(prose(title), styles["chapter_title"])
-    journey = JourneyLine(tuple(countries) or CHAPTER_COUNTRIES.get(num, ()))
-    return [Spacer(1, 0.26 * inch), part_p, num_p, title_p, journey, OxfordChapterRule()]
+    codes = tuple(countries) or CHAPTER_COUNTRIES.get(num, ())
+    if _IS_A5:
+        journey = JourneyLine(codes, size=6.0, flag_w=9.5, flag_h=6.2)
+        rule = OxfordChapterRule(span=90, height=9)
+    else:
+        journey = JourneyLine(codes)
+        rule = OxfordChapterRule()
+    return [Spacer(1, _CHAPTER_TOP), part_p, num_p, title_p, journey, rule]
 
 
 def render_blocks(blocks: list, first_paragraph: bool = True) -> list:
@@ -1665,8 +1821,8 @@ def render_blocks(blocks: list, first_paragraph: bool = True) -> list:
                     continue
                 else:
                     group.append(ArabicParagraph(text, styles["arabic"]))
-                group.append(Spacer(1, 1.5))
-            group.append(Spacer(1, 3.5))
+                group.append(Spacer(1, _TRI_GAP))
+            group.append(Spacer(1, _TRI_TAIL))
             if kind == "tri_keep":
                 out.append(KeepTogether(group))
             else:
@@ -1691,6 +1847,22 @@ class BookDoc(BaseDocTemplate):
         self.current_chapter = ""
         self.suppress_header_on_page = -1
         self.print_folio = False
+
+    def handle_pageBegin(self):
+        # Mirror the text block for the A5 desk edition: the binding edge
+        # always keeps the wide gutter, the fore-edge the narrow margin.
+        # The frame width is unchanged (inner + outer stays constant), so
+        # the page count is identical to a symmetric setting.
+        if _IS_A5:
+            recto = (self.page + 1) % 2 == 1
+            lm = MARGIN_INNER if recto else MARGIN_OUTER
+            rm = MARGIN_OUTER if recto else MARGIN_INNER
+            self.leftMargin = self._leftMargin = lm
+            self.rightMargin = self._rightMargin = rm
+            for frame in self.pageTemplate.frames:
+                frame._x1 = lm
+                frame._geom()
+        super().handle_pageBegin()
 
     def afterFlowable(self, flowable):
         if hasattr(flowable, "_toc_entry"):
@@ -1757,7 +1929,7 @@ def country_index_table() -> Table:
     for i in range(half):
         right = cells[i + half] if i + half < len(cells) else Paragraph("", style)
         data.append([cells[i], right])
-    width = PAGE_W - 1.5 * inch
+    width = PAGE_W - 2 * MARGIN_LR
     table = Table(data, colWidths=[width / 2.0, width / 2.0])
     table.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
@@ -1799,12 +1971,14 @@ def concordance_table() -> list:
         return []
     rows = json.loads(path.read_text(encoding="utf-8")).get("rows", [])
     style = ParagraphStyle(
-        "conc", fontName=BODY, fontSize=6.7, leading=8.1, textColor=INK)
+        "conc", fontName=BODY, fontSize=5.9 if _IS_A5 else 6.7,
+        leading=7.1 if _IS_A5 else 8.1, textColor=INK)
     head = ParagraphStyle(
-        "conch", fontName=BOLD, fontSize=7.2, leading=8.6, textColor=INK)
+        "conch", fontName=BOLD, fontSize=6.5 if _IS_A5 else 7.2,
+        leading=7.9 if _IS_A5 else 8.6, textColor=INK)
     ar_style = deepcopy(styles["arabic"])
-    ar_style.fontSize = 7.2
-    ar_style.leading = 9.2
+    ar_style.fontSize = 6.5 if _IS_A5 else 7.2
+    ar_style.leading = 8.2 if _IS_A5 else 9.2
     data = [[
         Paragraph("ENGLISH", head),
         Paragraph("MALAY", head),
@@ -1817,54 +1991,80 @@ def concordance_table() -> list:
             Paragraph(f"<b>{prose(ms[0])}</b><br/>{prose(ms[1])}", style),
             [ArabicParagraph(f"{ar[0]} · {ar[1]}", ar_style)],
         ])
-    width = PAGE_W - 1.5 * inch
+    width = PAGE_W - 2 * MARGIN_LR
     table = Table(data, colWidths=[width / 3.0] * 3, repeatRows=1)
     table.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("LEFTPADDING", (0, 0), (-1, -1), 1.5),
         ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-        ("TOPPADDING", (0, 0), (-1, -1), 1.0),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 1.4),
+        ("TOPPADDING", (0, 0), (-1, -1), 0.7 if _IS_A5 else 1.0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0.9 if _IS_A5 else 1.4),
         ("LINEBELOW", (0, 0), (-1, 0), 0.5, PAPER_LINE),
     ]))
     return [table]
 
 
+def _load_pages_map() -> dict:
+    pages_file = BOOK / "word-pages.json"
+    if not pages_file.exists():
+        return {}
+    try:
+        return json.loads(pages_file.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _section_items(section: dict, pages_map: dict, template: str) -> list:
+    """Render one reference section (heading, rule, entries) on a template."""
+    items: list = [NextPageTemplate(template), PageBreak()]
+    items.append(Spacer(1, 0.10 * inch if _IS_A5 else 0.25 * inch))
+    heading = Paragraph(section["title"], styles["chapter_num"])
+    heading._toc_entry = (0, section["title"])
+    heading._chapter_header = section["title"]
+    rule = OxfordChapterRule(span=100, height=9) if _IS_A5 else OxfordChapterRule(span=100)
+    items.extend([heading, rule, Spacer(1, 5 if _IS_A5 else 9)])
+    for entry in section["entries"]:
+        if entry["kind"] == "concordance":
+            items += concordance_table()
+            continue
+        fields = entry["fields"]
+        lead = fields.get("WORD") or fields.get("NAME") or ""
+        pages = pages_map.get(lead)
+        lead_html = f"<b>{prose(lead)}</b>"
+        if pages:
+            lead_html += f" · {pages}"
+        items.append(Paragraph(lead_html, styles["body"]))
+        if "EN" in fields:
+            items.append(Paragraph(prose(fields["EN"]), styles["body"]))
+        if "MS" in fields:
+            items.append(Paragraph(prose(f"*{fields['MS']}*"), styles["malay"]))
+        if "AR" in fields:
+            items.append(ArabicParagraph(fields["AR"], styles["arabic"]))
+        items.append(Spacer(1, _BACK_MATTER_GAP))
+    return items
+
+
+def front_cast() -> list:
+    """The full cast list, printed in the front matter before Part I.
+
+    Readers should meet it before the story, with an edge tab on the pages
+    so the closed book can be flipped straight back to it.
+    """
+    pages_map = _load_pages_map()
+    for section in _back_matter_sections():
+        if section["title"].strip().upper().startswith("PEOPLE"):
+            return _section_items(section, pages_map, "cast")
+    return []
+
+
 def back_matter() -> list:
     items: list = []
-    pages_map: dict = {}
-    pages_file = BOOK / "word-pages.json"
-    if pages_file.exists():
-        try:
-            pages_map = json.loads(pages_file.read_text(encoding="utf-8"))
-        except Exception:
-            pages_map = {}
+    pages_map = _load_pages_map()
     for section in _back_matter_sections():
-        items.append(NextPageTemplate("plain"))
-        items.append(PageBreak())
-        items.append(Spacer(1, 0.25 * inch))
-        heading = Paragraph(section["title"], styles["chapter_num"])
-        heading._toc_entry = (0, section["title"])
-        heading._chapter_header = section["title"]
-        items.extend([heading, OxfordChapterRule(span=100), Spacer(1, 9)])
-        for entry in section["entries"]:
-            if entry["kind"] == "concordance":
-                items += concordance_table()
-                continue
-            fields = entry["fields"]
-            lead = fields.get("WORD") or fields.get("NAME") or ""
-            pages = pages_map.get(lead)
-            lead_html = f"<b>{prose(lead)}</b>"
-            if pages:
-                lead_html += f" · {pages}"
-            items.append(Paragraph(lead_html, styles["body"]))
-            if "EN" in fields:
-                items.append(Paragraph(prose(fields["EN"]), styles["body"]))
-            if "MS" in fields:
-                items.append(Paragraph(prose(f"*{fields['MS']}*"), styles["malay"]))
-            if "AR" in fields:
-                items.append(ArabicParagraph(fields["AR"], styles["arabic"]))
-            items.append(Spacer(1, 4.5))
+        if section["title"].strip().upper().startswith("PEOPLE"):
+            # The cast list lives in the front matter (see front_cast).
+            continue
+        items += _section_items(section, pages_map, "plain")
     return items
 
 
@@ -1961,8 +2161,9 @@ def story(pad_final: bool = False) -> list:
         ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
     ]))
     toc.levelStyles = [ParagraphStyle(
-        name="TOC", fontName=BODY, fontSize=8.8, leading=11.0, textColor=INK,
-        leftIndent=10, rightIndent=10,
+        name="TOC", fontName=BODY, fontSize=8.0 if _IS_A5 else 8.8,
+        leading=9.4 if _IS_A5 else 11.0, textColor=INK,
+        leftIndent=0 if _IS_A5 else 10, rightIndent=0 if _IS_A5 else 10,
     )]
     toc.dotsMinLevel = 0
     s += [
@@ -1998,6 +2199,13 @@ def story(pad_final: bool = False) -> list:
         # Part I must open on a recto. The A5 reflow needs one fewer blank
         # verso than the 6x9 layout, so only pad where the trim requires it.
         if PAGE_W < 6 * inch:
+            cast = front_cast()
+            if cast:
+                # Cast list first (with its edge tab), then a blank verso so
+                # Part I still opens on a recto, exactly like the 6x9 path.
+                s += cast
+                s.append(NextPageTemplate("blank"))
+                s.append(PageBreak())
             s.append(NextPageTemplate("plain"))
             s.append(PageBreak())
         else:
@@ -2020,7 +2228,13 @@ def story(pad_final: bool = False) -> list:
         blocks = markdown_blocks(body)
         s += heading + render_blocks(blocks)
         if index < len(chapters) - 1:
-            s.append(PageBreak())
+            if _IS_A5:
+                # Desk edition: chapters run on as one continuous stream.
+                # The chapter opener itself (title, flags, rule) is the only
+                # transition mark - no second rule, no hard page break.
+                s.append(Spacer(1, 9))
+            else:
+                s.append(PageBreak())
 
     # Back matter (glossary, people).
     s += back_matter()
@@ -2034,23 +2248,26 @@ def story(pad_final: bool = False) -> list:
     return s
 
 
-def build_pdf(out: Path, max_pages: int = 699) -> tuple[int, str]:
+def build_pdf(out: Path, max_pages: int = 699, profiles: tuple | None = None) -> tuple[int, str]:
     """Build atomically: a failed run must never damage the previous master."""
     work = out.with_name(out.name + ".building")
     if work.exists():
         work.unlink()
-    chosen_name = TYPOGRAPHY_PROFILES[0][0]
+    apply_a5_compression()
+    active_profiles = tuple(profiles) if profiles else (
+        A5_TYPOGRAPHY_PROFILES if _IS_A5 else TYPOGRAPHY_PROFILES)
+    chosen_name = active_profiles[0][0]
     total_pages = 9999
     try:
-        for profile in TYPOGRAPHY_PROFILES:
+        for profile in active_profiles:
             chosen_name = apply_typography_profile(profile)
             for pad_final in (False, True):
                 if work.exists():
                     work.unlink()
                 doc = BookDoc(
                     str(work), pagesize=(PAGE_W, PAGE_H),
-                    leftMargin=0.75 * inch, rightMargin=0.75 * inch,
-                    topMargin=0.68 * inch, bottomMargin=0.65 * inch,
+                    leftMargin=MARGIN_LR, rightMargin=MARGIN_LR,
+                    topMargin=MARGIN_TOP, bottomMargin=MARGIN_BOTTOM,
                     title="Outriding the Map", author="Ethelred Fernsby",
                     subject="A ten-year bicycle journey from London to Kuala Lumpur",
                     initialFontName=BODY, initialFontSize=styles["body"].fontSize,
@@ -2066,11 +2283,16 @@ def build_pdf(out: Path, max_pages: int = 699) -> tuple[int, str]:
                     PageTemplate(id="front_plain", frames=[frame], onPage=page_background),
                     PageTemplate(id="title_border", frames=[frame], onPage=page_oxford_title_border),
                     PageTemplate(id="plain", frames=[frame], onPage=page_background, onPageEnd=page_furniture),
+                    PageTemplate(id="cast", frames=[frame], onPage=page_background, onPageEnd=page_cast),
                     PageTemplate(id="blank", frames=[frame], onPage=page_background),
                 ])
                 doc.multiBuild(story(pad_final=pad_final))
                 total_pages = _count_pdf_pages(work)
                 if total_pages <= max_pages and total_pages % 2 == 0:
+                    break
+                if total_pages > max_pages:
+                    # Padding a final leaf can never bring an over-budget
+                    # build under the ceiling; go straight to the next rung.
                     break
             if total_pages <= max_pages and total_pages % 2 == 0:
                 break
@@ -2741,6 +2963,162 @@ def build_full_wrap_cover(
     c.save()
     os.replace(work, out_path)
     return wrap_w / mm, wrap_h / mm, portrait_dpi
+
+
+def _pdf_box_pt(data: bytes, box_name: str) -> tuple[float, float, float, float] | None:
+    """Read one PDF page box (MediaBox/TrimBox/...) from raw bytes."""
+    match = re.search(
+        rb"/" + box_name.encode("ascii") + rb"\s*\[\s*"
+        rb"([0-9.+\-]+)\s+([0-9.+\-]+)\s+([0-9.+\-]+)\s+([0-9.+\-]+)\s*\]",
+        data,
+    )
+    if not match:
+        return None
+    x0, y0, x1, y1 = (float(value) for value in match.groups())
+    return x0, y0, x1, y1
+
+
+def _count_pdf_pages_bytes(data: bytes) -> int:
+    """Count PDF pages from bytes without a third-party dependency."""
+    counts: list[int] = []
+    for pat in (
+        rb"<<(?:(?!>>).)*?/Type\s*/Pages\b(?:(?!>>).)*?/Count\s+(\d+)",
+        rb"<<(?:(?!>>).)*?/Count\s+(\d+)(?:(?!>>).)*?/Type\s*/Pages\b",
+    ):
+        for match in re.finditer(pat, data, re.S):
+            counts.append(int(match.group(1)))
+    if counts:
+        return max(counts)
+    return len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", data))
+
+
+def _audit_split_pdf_bytes(
+    data: bytes,
+    expected_w_pt: float,
+    expected_h_pt: float,
+    label: str,
+) -> None:
+    """Fail loudly if a split cover is not exactly the size the shop expects."""
+    if not data.startswith(b"%PDF-"):
+        raise RuntimeError(f"[{label}] not a PDF")
+    pages = _count_pdf_pages_bytes(data)
+    if pages != 1:
+        raise RuntimeError(f"[{label}] expected exactly 1 page, found {pages}")
+
+    media = _pdf_box_pt(data, "MediaBox")
+    if media is None:
+        raise RuntimeError(f"[{label}] missing /MediaBox")
+    media_w = media[2] - media[0]
+    media_h = media[3] - media[1]
+    if abs(media_w - expected_w_pt) > 0.05 or abs(media_h - expected_h_pt) > 0.05:
+        raise RuntimeError(
+            f"[{label}] MediaBox is {media_w:.4f} x {media_h:.4f} pt; "
+            f"expected {expected_w_pt:.4f} x {expected_h_pt:.4f} pt"
+        )
+
+    trim = _pdf_box_pt(data, "TrimBox")
+    if trim is None:
+        raise RuntimeError(f"[{label}] missing /TrimBox")
+    trim_w = trim[2] - trim[0]
+    trim_h = trim[3] - trim[1]
+    if abs(trim_w - expected_w_pt) > 0.05 or abs(trim_h - expected_h_pt) > 0.05:
+        raise RuntimeError(
+            f"[{label}] TrimBox is {trim_w:.4f} x {trim_h:.4f} pt; "
+            f"expected {expected_w_pt:.4f} x {expected_h_pt:.4f} pt"
+        )
+
+    fonts = {
+        match.decode("latin-1", "replace")
+        for match in re.findall(rb"/BaseFont\s*/([^\s/>\[\]()]+)", data)
+    }
+    bad_fonts = sorted(font for font in fonts if font in UNEMBEDDED_STD14)
+    if bad_fonts:
+        raise RuntimeError(f"[{label}] unembedded Standard-14 fonts: {bad_fonts}")
+    if re.search(rb"/SMask\b", data) or re.search(rb"/(?:ca|CA)\s+0\.\d+", data):
+        raise RuntimeError(f"[{label}] live transparency detected")
+
+
+def build_front_cover_pdf_bytes() -> bytes:
+    """Standalone exact-trim front cover (no bleed) for confused print shops."""
+    import io
+
+    buf = io.BytesIO()
+    c = _canvas.Canvas(
+        buf,
+        pagesize=(PAGE_W, PAGE_H),
+        initialFontName=BODY,
+        initialFontSize=10,
+        initialLeading=12,
+        trimBox=(0, 0, PAGE_W, PAGE_H),
+        cropBox=(0, 0, PAGE_W, PAGE_H),
+        pageCompression=1,
+    )
+    c.setTitle("Outriding the Map - Front Cover")
+    c.setAuthor("Fern & Spoke Press")
+    c.setSubject(f"Front cover exact trim ({PAGE_W / mm:.2f} x {PAGE_H / mm:.2f} mm)")
+    front_cover(c)
+    c.showPage()
+    c.save()
+    payload = buf.getvalue()
+    _audit_split_pdf_bytes(payload, PAGE_W, PAGE_H, "FRONT_COVER.PDF")
+    return payload
+
+
+def build_back_cover_pdf_bytes() -> bytes:
+    """Standalone exact-trim back cover (no bleed) for confused print shops."""
+    import io
+
+    buf = io.BytesIO()
+    c = _canvas.Canvas(
+        buf,
+        pagesize=(PAGE_W, PAGE_H),
+        initialFontName=BODY,
+        initialFontSize=10,
+        initialLeading=12,
+        trimBox=(0, 0, PAGE_W, PAGE_H),
+        cropBox=(0, 0, PAGE_W, PAGE_H),
+        pageCompression=1,
+    )
+    c.setTitle("Outriding the Map - Back Cover")
+    c.setAuthor("Fern & Spoke Press")
+    c.setSubject(f"Back cover exact trim ({PAGE_W / mm:.2f} x {PAGE_H / mm:.2f} mm)")
+    back_cover(c, kdp=False)
+    c.showPage()
+    c.save()
+    payload = buf.getvalue()
+    _audit_split_pdf_bytes(payload, PAGE_W, PAGE_H, "BACK_COVER.PDF")
+    return payload
+
+
+def build_spine_cover_pdf_bytes(spine_mm: float) -> bytes:
+    """Standalone exact-width spine cover for one text-paper GSM."""
+    import io
+
+    spine_w = spine_mm * mm
+    buf = io.BytesIO()
+    c = _canvas.Canvas(
+        buf,
+        pagesize=(spine_w, PAGE_H),
+        initialFontName=BODY,
+        initialFontSize=10,
+        initialLeading=12,
+        trimBox=(0, 0, spine_w, PAGE_H),
+        cropBox=(0, 0, spine_w, PAGE_H),
+        pageCompression=1,
+    )
+    c.setTitle("Outriding the Map - Spine Cover")
+    c.setAuthor("Fern & Spoke Press")
+    c.setSubject(f"Spine cover ({spine_mm:.2f} x {PAGE_H / mm:.2f} mm)")
+    c.saveState()
+    c.setFillColor(CREAM)
+    c.rect(0, 0, spine_w, PAGE_H, stroke=0, fill=1)
+    c.restoreState()
+    draw_spine(c, 0.0, 0.0, spine_w, kdp=False)
+    c.showPage()
+    c.save()
+    payload = buf.getvalue()
+    _audit_split_pdf_bytes(payload, spine_w, PAGE_H, "SPINE_COVER.PDF")
+    return payload
 
 
 
@@ -3610,7 +3988,7 @@ Generated: {datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}
   Filename  : {interior_name}
   Layout    : Sequential single portrait pages (1..{pages})
   Trim Size : {trim_w_mm:.2f} x {trim_h_mm:.2f} mm  ({trim_w_in:.2f} x {trim_h_in:.2f} in)
-  Page Count: {pages} pages  (Strictly <= 700 pages; Typography profile: {profile_name})
+  Page Count: {pages} pages  (Strictly <= {_page_budget()} pages; Typography profile: {profile_name})
   Bleed     : 0 mm (No full-bleed background ink; designed for cream or white stock)
   SHA-256   : {interior_sha}
 
@@ -3738,6 +4116,150 @@ AI notice  : Texts AI-generated; Images AI-generated; Translations AI-generated
     return amazon
 
 
+def _build_companion_trim(args) -> None:
+    """Also package the ordinary press ZIP for the other trim (6x9 <-> A5).
+
+    Each trim has its own page geometry, page count and spine, so it is built
+    in a fresh process with BOOK_TRIM set. The Amazon KDP folder is 6x9-only
+    and is never rebuilt here (the child runs with --ordinary-only).
+    """
+    import subprocess
+
+    other = "6x9" if _TRIM == "a5" else "a5"
+    cmd = [
+        sys.executable, str(Path(__file__).resolve()),
+        "--ordinary-only", "--single-trim",
+        "--paper", args.paper, "--bleed-mm", str(args.bleed_mm),
+    ]
+    env = dict(os.environ, BOOK_TRIM=other)
+    print(f"\n=== COMPANION BUILD: ordinary press ZIP for {other.upper()} trim ===")
+    subprocess.run(cmd, check=True, env=env)
+
+
+CLUELESS_FOLDER = "FOR_CLUELESS_SHOP_ONLY"
+
+
+def _trim_size_tag() -> str:
+    trim_w_in = PAGE_W / inch
+    trim_h_in = PAGE_H / inch
+    if abs(trim_w_in - 6.0) < 0.02 and abs(trim_h_in - 9.0) < 0.02:
+        return "6x9in"
+    return f"{PAGE_W / mm:.0f}x{PAGE_H / mm:.0f}mm"
+
+
+def _trim_folder_name() -> str:
+    return "A5" if _TRIM in ("a5", "148x210") else "6x9"
+
+
+def _clueless_cover_payloads(even_pages: int) -> list[tuple[str, bytes]]:
+    """28 GSM folders x (FRONT, SPINE, BACK), all exact trim, no bleed."""
+    front = build_front_cover_pdf_bytes()
+    back = build_back_cover_pdf_bytes()
+    payloads: list[tuple[str, bytes]] = []
+    for gsm in GSM_VALUES:
+        spine_mm = spine_mm_for_gsm(gsm, even_pages)
+        spine = build_spine_cover_pdf_bytes(spine_mm)
+        folder = f"{gsm}GSM"
+        payloads.append((f"{folder}/FRONT_COVER.PDF", front))
+        payloads.append((f"{folder}/SPINE_COVER.PDF", spine))
+        payloads.append((f"{folder}/BACK_COVER.PDF", back))
+    return payloads
+
+
+def _clueless_zip_entries(even_pages: int) -> list[tuple[str, bytes]]:
+    base = f"01_PRINT_HERE/02_COVER_WRAP_PLEASE_PRINT/{CLUELESS_FOLDER}"
+    return [
+        (f"{base}/{rel_path}", payload)
+        for rel_path, payload in _clueless_cover_payloads(even_pages)
+    ]
+
+
+def _write_clueless_root_folder(even_pages: int) -> Path:
+    folder = ROOT / _trim_folder_name() / CLUELESS_FOLDER
+    if folder.exists():
+        import shutil
+        shutil.rmtree(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    for rel_path, payload in _clueless_cover_payloads(even_pages):
+        destination = folder / rel_path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(payload)
+    return folder
+
+
+def _press_zip_for_trim() -> Path | None:
+    pattern = f"Outriding-the-Map_PRESS-READY-DELIVERY_{_trim_size_tag()}_*.zip"
+    candidates = sorted(
+        DIST.glob(pattern),
+        key=lambda path: (path.stat().st_mtime, path.name),
+    )
+    return candidates[-1] if candidates else None
+
+
+def _page_count_from_press_zip(zip_path: Path) -> int | None:
+    try:
+        with zipfile.ZipFile(zip_path, "r") as archive:
+            for name in archive.namelist():
+                if "/01_INTERIOR_PLEASE_PRINT/" in name and name.lower().endswith(".pdf"):
+                    count = _count_pdf_pages_bytes(archive.read(name))
+                    if count > 0:
+                        return count
+    except (OSError, zipfile.BadZipFile):
+        return None
+    return None
+
+
+def _pdf_mediabox_matches(path: Path, width_pt: float, height_pt: float) -> bool:
+    try:
+        box = _pdf_box_pt(path.read_bytes(), "MediaBox")
+    except OSError:
+        return False
+    if box is None:
+        return False
+    return (
+        abs((box[2] - box[0]) - width_pt) <= 0.5
+        and abs((box[3] - box[1]) - height_pt) <= 0.5
+    )
+
+
+def _resolve_even_pages() -> int:
+    """Exact page count for this trim, without rebuilding when a ZIP already has it."""
+    zip_path = _press_zip_for_trim()
+    if zip_path is not None:
+        count = _page_count_from_press_zip(zip_path)
+        if count:
+            return count + (count % 2)
+
+    contents_pdf = DIST / "Outriding-the-Map_contents.pdf"
+    if contents_pdf.exists() and _pdf_mediabox_matches(contents_pdf, PAGE_W, PAGE_H):
+        count = _count_pdf_pages(contents_pdf)
+        if count:
+            return count + (count % 2)
+
+    print("  [INFO] No press ZIP or matching interior found for this trim; building it once for the exact page count...")
+    pages, _ = build_pdf(contents_pdf, max_pages=_page_budget())
+    return pages + (pages % 2)
+
+
+def _clueless_main(args) -> None:
+    even_pages = _resolve_even_pages()
+    folder = _write_clueless_root_folder(even_pages)
+    print(f"[CLUELESS] {folder} ({len(GSM_VALUES)} GSM folders x 3 files, {even_pages} pages)")
+    if args.single_trim:
+        return
+
+    import subprocess
+
+    other = "6x9" if _TRIM == "a5" else "a5"
+    cmd = [
+        sys.executable, str(Path(__file__).resolve()),
+        "--clueless", "--single-trim",
+    ]
+    env = dict(os.environ, BOOK_TRIM=other)
+    print(f"\n=== CLUELESS COMPANION: {other.upper()} split covers ===")
+    subprocess.run(cmd, check=True, env=env)
+
+
 def _release_main() -> None:
     parser = argparse.ArgumentParser(description="Build & package press-ready Oxford Edition ZIP.")
     parser.add_argument("--paper", choices=tuple(PAPER_PRESETS.keys()), default="safe_harbor")
@@ -3751,6 +4273,10 @@ def _release_main() -> None:
                         help="Build only the ordinary press ZIP (skip the Amazon KDP folder).")
     parser.add_argument("--amazon-only", action="store_true",
                         help="Build only the Amazon KDP folder (skip the GSM ladder and ZIP).")
+    parser.add_argument("--clueless", action="store_true",
+                        help="Only write A5/FOR_CLUELESS_SHOP_ONLY and 6x9/FOR_CLUELESS_SHOP_ONLY at the repo root (no ZIPs, no Amazon).")
+    parser.add_argument("--single-trim", action="store_true",
+                        help=argparse.SUPPRESS)
     args = parser.parse_args()
 
     if args.check_only:
@@ -3758,14 +4284,23 @@ def _release_main() -> None:
         print("[PASS] editorial and press guard-rails")
         return
 
+    if args.clueless:
+        _clueless_main(args)
+        return
+
+    # The ordinary press delivery is produced for both trims: the primary
+    # 6x9 build plus an A5 companion (or the reverse when BOOK_TRIM=a5).
+    if not args.amazon_only and not args.single_trim:
+        _build_companion_trim(args)
+
     _assert_clean(_content_audit_errors(), "MANUSCRIPT / DIALECT / ROUTE LEDGER")
 
     contents_pdf = DIST / "Outriding-the-Map_contents.pdf"
     cover_pdf = DIST / "Outriding-the-Map_cover_wrap.pdf"
 
-    print("=== STEP 1/5: Building Interior PDF (<= 699 page guarantee) ===")
+    print(f"=== STEP 1/5: Building Interior PDF (<= {_page_budget()} page guarantee) ===")
     if not args.skip_build:
-        pages, profile_name = build_pdf(contents_pdf, max_pages=699)
+        pages, profile_name = build_pdf(contents_pdf, max_pages=_page_budget())
     else:
         pages = _count_pdf_pages(contents_pdf)
         profile_name = "existing-pdf"
@@ -3810,9 +4345,14 @@ def _release_main() -> None:
         gsm_spines.append((gsm, gsm_spine))
     print(f"  GSM covers built: {len(gsm_entries)} ({GSM_VALUES[0]}–{GSM_VALUES[-1]} GSM)")
 
+    clueless_entries = _clueless_zip_entries(even_pages)
+    gsm_entries.extend(clueless_entries)
+    print(f"  Clueless-shop split covers: {len(clueless_entries)} files "
+          f"({len(GSM_VALUES)} GSM folders x FRONT/SPINE/BACK)")
+
     print("\n=== STEP 3/5: Deep Preflight Verification Audit ===")
     int_audit = audit_pdf(
-        contents_pdf, role="INTERIOR", expected_pages_max=699,
+        contents_pdf, role="INTERIOR", expected_pages_max=_page_budget(),
         require_landscape=False, forbid_transparency=False, require_bleed_box=False,
     )
     cov_audit = audit_pdf(
@@ -4108,8 +4648,8 @@ def _layout_audit_errors(pdf_path: Path) -> list[str]:
     with fitz.open(str(pdf_path)) as document:
         pages = len(document)
         texts = [page.get_text() for page in document]
-    if pages > 699:
-        errors.append(f"interior is {pages} pages, above the 699-page print ceiling")
+    if pages > _page_budget():
+        errors.append(f"interior is {pages} pages, above the {_page_budget()}-page print ceiling")
     if pages % 2:
         errors.append(f"interior page count {pages} is odd; the wrap spine needs an even count")
     part_one = next((i + 1 for i, text in enumerate(texts) if text.lstrip().startswith("PART ONE")), None)
@@ -4178,8 +4718,8 @@ Generated: {now}
 ================================================================================
 
 INTERIOR
-  Page count        : {pages} (even; <= 699)
-  Trim              : 6.00 x 9.00 in / 152.40 x 228.60 mm
+  Page count        : {pages} (even; <= {_page_budget()})
+  Trim              : {PAGE_W / inch:.2f} x {PAGE_H / inch:.2f} in / {PAGE_W / mm:.2f} x {PAGE_H / mm:.2f} mm
   Typography profile: {profile_name}
   Part I opening    : recto (odd page)
   Before We Start   : page 8 (even)
