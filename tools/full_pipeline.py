@@ -36,6 +36,7 @@ Output: book/dist/Outriding-the-Map_contents.pdf
 
 from copy import deepcopy
 import math
+import json
 import re
 import unicodedata
 from pathlib import Path
@@ -43,6 +44,7 @@ from pathlib import Path
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import inch
+from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 
@@ -51,7 +53,12 @@ BOOK = ROOT / "book"
 DIST = BOOK / "dist"
 DIST.mkdir(parents=True, exist_ok=True)
 
-PAGE_W, PAGE_H = 6 * inch, 9 * inch
+_TRIM = os.environ.get("BOOK_TRIM", "6x9").lower()
+if _TRIM in ("a5", "148x210"):
+    PAGE_W, PAGE_H = 148 * mm, 210 * mm
+else:
+    PAGE_W, PAGE_H = 6 * inch, 9 * inch
+_MONO = os.environ.get("BOOK_MONO", "0") == "1"
 CREAM = colors.HexColor("#FBF5E6")
 PARCHMENT = colors.HexColor("#F4ECD6")
 INK = colors.HexColor("#14223D")       # Deep Oxford Navy
@@ -153,10 +160,63 @@ if hasattr(_rl_config, "_SAVED"):
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import (
     BaseDocTemplate, Flowable, Frame, KeepTogether, NextPageTemplate,
-    PageBreak, PageTemplate, Paragraph, Preformatted, Spacer, TableStyle,
+    PageBreak, PageTemplate, Paragraph, Preformatted, Spacer, Table, TableStyle,
 )
 from reportlab.platypus.tableofcontents import TableOfContents
 from reportlab.pdfgen import canvas as _canvas
+
+
+def _mono_color(color):
+    """Map any reportlab colour to a deliberate print-friendly grey."""
+    try:
+        r, g, b = color.red, color.green, color.blue
+    except Exception:
+        return color
+    lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    if lum > 0.92:          # paper / near-white stays paper
+        value = 1.0
+    elif lum < 0.15:       # ink stays rich black
+        value = 0.0
+    else:
+        value = (lum ** 0.82) * 0.78
+    return colors.Color(value, value, value)
+
+
+class _MonoCanvas(_canvas.Canvas):
+    """Canvas that renders every interior colour as tuned greyscale."""
+
+    def setFillColor(self, color, alpha=1):
+        return super().setFillColor(_mono_color(color), alpha)
+
+    def setStrokeColor(self, color, alpha=1):
+        return super().setStrokeColor(_mono_color(color), alpha)
+
+    def setFillColorRGB(self, r, g, b, alpha=1):
+        return super().setFillColor(_mono_color(colors.Color(r, g, b)), alpha)
+
+    def setStrokeColorRGB(self, r, g, b, alpha=1):
+        return super().setStrokeColor(_mono_color(colors.Color(r, g, b)), alpha)
+
+    def drawText(self, textObject):
+        if _MONO:
+            def repl_rgb(m):
+                r, g, b = (float(m.group(i)) for i in (1, 2, 3))
+                v = _mono_color(colors.Color(r, g, b)).red
+                return f"{v:.6f} {v:.6f} {v:.6f} {m.group(4)}"
+
+            def repl_cmyk(m):
+                c, mm, y, k = (float(m.group(i)) for i in (1, 2, 3, 4))
+                r, g, b = (1 - c) * (1 - k), (1 - mm) * (1 - k), (1 - y) * (1 - k)
+                v = _mono_color(colors.Color(r, g, b)).red
+                return f"{v:.6f} {v:.6f} {v:.6f} {v:.6f} {m.group(5)}"
+
+            textObject._code = [
+                re.sub(r"([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)\s+(rg|RG)", repl_rgb,
+                       re.sub(r"([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)\s+(k|K)", repl_cmyk, s))
+                for s in textObject._code
+            ]
+        return super().drawText(textObject)
+
 
 ParagraphStyle.defaults["fontName"] = BODY
 ParagraphStyle.defaults["bulletFontName"] = BODY
@@ -1105,7 +1165,17 @@ class BookFigure(Flowable):
         c = self.canv
         x = (self.width - self.draw_w) / 2.0
         y = self.height - self.SPACE_BEFORE - self.draw_h
-        c.drawImage(self._reader, x, y, self.draw_w, self.draw_h)
+        if _MONO:
+            import io
+            from PIL import Image
+            from reportlab.lib.utils import ImageReader
+            im = Image.open(str(self.path)).convert("L")
+            buf = io.BytesIO()
+            im.save(buf, format="PNG")
+            buf.seek(0)
+            c.drawImage(ImageReader(buf), x, y, self.draw_w, self.draw_h)
+        else:
+            c.drawImage(self._reader, x, y, self.draw_w, self.draw_h)
 
 
 def markdown_blocks(body: str) -> list:
@@ -1586,6 +1656,11 @@ class BookDoc(BaseDocTemplate):
     suppress_header_on_page: int = -1
     print_folio: bool = False
 
+    def _makeCanvas(self, filename=None, canvasmaker=_canvas.Canvas):
+        if _MONO:
+            canvasmaker = _MonoCanvas
+        return super()._makeCanvas(filename=filename, canvasmaker=canvasmaker)
+
     def beforeDocument(self):
         self.current_countries = ()
         self.current_chapter = ""
@@ -1625,6 +1700,147 @@ def _count_pdf_pages(pdf_path: Path) -> int:
     if counts:
         return max(counts)
     return len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", data))
+
+
+def _chapter_ranges(nums: list[int]) -> str:
+    nums = sorted(nums)
+    if not nums:
+        return ""
+    out = []
+    start = prev = nums[0]
+    for n in nums[1:]:
+        if n == prev + 1:
+            prev = n
+        else:
+            out.append(str(start) if start == prev else f"{start}–{prev}")
+            start = prev = n
+    out.append(str(start) if start == prev else f"{start}–{prev}")
+    return ", ".join(out)
+
+
+def country_index_table() -> Table:
+    style = ParagraphStyle(
+        "countryidx", fontName=BODY, fontSize=7.9, leading=10.2, textColor=INK,
+    )
+    cells = []
+    for code in JOURNEY:
+        chapters = [num for num, codes in CHAPTER_COUNTRIES.items() if code in codes]
+        name = COUNTRIES[code][0]
+        cells.append(Paragraph(f"<b>{name}</b> · {_chapter_ranges(chapters)}", style))
+    half = (len(cells) + 1) // 2
+    data = []
+    for i in range(half):
+        right = cells[i + half] if i + half < len(cells) else Paragraph("", style)
+        data.append([cells[i], right])
+    width = PAGE_W - 1.5 * inch
+    table = Table(data, colWidths=[width / 2.0, width / 2.0])
+    table.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING", (0, 0), (-1, -1), 1.2),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1.2),
+    ]))
+    return table
+
+
+def _back_matter_sections() -> list[dict]:
+    path = BOOK / "back-matter.md"
+    if not path.exists():
+        return []
+    sections: list[dict] = []
+    section = None
+    entry = None
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        if line.startswith("# "):
+            section = {"title": line[2:].strip(), "entries": []}
+            sections.append(section)
+            entry = None
+        elif line.startswith(":::entry") or line.startswith(":::person") or line.startswith(":::concordance"):
+            entry = {"kind": line[3:].strip(), "fields": {}}
+        elif entry is not None and line.strip() == ":::":
+            if section is not None:
+                section["entries"].append(entry)
+            entry = None
+        elif entry is not None and "=" in line:
+            key, value = line.split("=", 1)
+            entry["fields"][key.strip().upper()] = value.strip()
+    return sections
+
+
+def concordance_table() -> list:
+    path = BOOK / "concordance.json"
+    if not path.exists():
+        return []
+    rows = json.loads(path.read_text(encoding="utf-8")).get("rows", [])
+    style = ParagraphStyle(
+        "conc", fontName=BODY, fontSize=6.7, leading=8.1, textColor=INK)
+    head = ParagraphStyle(
+        "conch", fontName=BOLD, fontSize=7.2, leading=8.6, textColor=INK)
+    ar_style = deepcopy(styles["arabic"])
+    ar_style.fontSize = 7.2
+    ar_style.leading = 9.2
+    data = [[
+        Paragraph("ENGLISH", head),
+        Paragraph("MALAY", head),
+        Paragraph("ARABIC", head),
+    ]]
+    for row in rows:
+        en, ms, ar = row["en"], row["ms"], row["ar"]
+        data.append([
+            Paragraph(f"<b>{prose(en[0])}</b><br/>{prose(en[1])}", style),
+            Paragraph(f"<b>{prose(ms[0])}</b><br/>{prose(ms[1])}", style),
+            [ArabicParagraph(f"{ar[0]} · {ar[1]}", ar_style)],
+        ])
+    width = PAGE_W - 1.5 * inch
+    table = Table(data, colWidths=[width / 3.0] * 3, repeatRows=1)
+    table.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 1.5),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 1.0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1.4),
+        ("LINEBELOW", (0, 0), (-1, 0), 0.5, PAPER_LINE),
+    ]))
+    return [table]
+
+
+def back_matter() -> list:
+    items: list = []
+    pages_map: dict = {}
+    pages_file = BOOK / "word-pages.json"
+    if pages_file.exists():
+        try:
+            pages_map = json.loads(pages_file.read_text(encoding="utf-8"))
+        except Exception:
+            pages_map = {}
+    for section in _back_matter_sections():
+        items.append(NextPageTemplate("plain"))
+        items.append(PageBreak())
+        items.append(Spacer(1, 0.25 * inch))
+        heading = Paragraph(section["title"], styles["chapter_num"])
+        heading._toc_entry = (0, section["title"])
+        heading._chapter_header = section["title"]
+        items.extend([heading, OxfordChapterRule(span=100), Spacer(1, 9)])
+        for entry in section["entries"]:
+            if entry["kind"] == "concordance":
+                items += concordance_table()
+                continue
+            fields = entry["fields"]
+            lead = fields.get("WORD") or fields.get("NAME") or ""
+            pages = pages_map.get(lead)
+            lead_html = f"<b>{prose(lead)}</b>"
+            if pages:
+                lead_html += f" · {pages}"
+            items.append(Paragraph(lead_html, styles["body"]))
+            if "EN" in fields:
+                items.append(Paragraph(prose(fields["EN"]), styles["body"]))
+            if "MS" in fields:
+                items.append(Paragraph(prose(f"*{fields['MS']}*"), styles["malay"]))
+            if "AR" in fields:
+                items.append(ArabicParagraph(fields["AR"], styles["arabic"]))
+            items.append(Spacer(1, 4.5))
+    return items
 
 
 def story(pad_final: bool = False) -> list:
@@ -1730,6 +1946,11 @@ def story(pad_final: bool = False) -> list:
         OxfordChapterRule(span=100),
         Spacer(1, 10),
         toc,
+        Spacer(1, 14),
+        Paragraph("COUNTRIES AND CHAPTERS", styles["chapter_num"]),
+        OxfordChapterRule(span=100),
+        Spacer(1, 6),
+        country_index_table(),
         NextPageTemplate("plain"),
         PageBreak(),
     ]
@@ -1749,12 +1970,16 @@ def story(pad_final: bool = False) -> list:
             blocks = blocks[1:]
         s.append(OxfordChapterRule())
         s += render_blocks(blocks)
-        # Part I must open on a recto. The prologue ends on a verso, so insert
-        # one deliberately blank verso before the first chapter heading.
-        s.append(NextPageTemplate("blank"))
-        s.append(PageBreak())
-        s.append(NextPageTemplate("plain"))
-        s.append(PageBreak())
+        # Part I must open on a recto. The A5 reflow needs one fewer blank
+        # verso than the 6x9 layout, so only pad where the trim requires it.
+        if PAGE_W < 6 * inch:
+            s.append(NextPageTemplate("plain"))
+            s.append(PageBreak())
+        else:
+            s.append(NextPageTemplate("blank"))
+            s.append(PageBreak())
+            s.append(NextPageTemplate("plain"))
+            s.append(PageBreak())
 
     # Chapters
     chapters = sorted(
@@ -1771,6 +1996,9 @@ def story(pad_final: bool = False) -> list:
         s += heading + render_blocks(blocks)
         if index < len(chapters) - 1:
             s.append(PageBreak())
+
+    # Back matter (glossary, people).
+    s += back_matter()
 
     # Clean blank final flyleaf without running header/flags.
     s.append(NextPageTemplate("blank"))
@@ -1804,7 +2032,10 @@ def build_pdf(out: Path, max_pages: int = 699) -> tuple[int, str]:
                     initialLeading=styles["body"].leading,
                     trimBox=(0, 0, PAGE_W, PAGE_H), cropBox=(0, 0, PAGE_W, PAGE_H),
                     pageCompression=1,
+                    canvasmaker=_MonoCanvas if _MONO else _canvas.Canvas,
                 )
+                if _MONO:
+                    doc.canvasmaker = _MonoCanvas
                 frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="main")
                 doc.addPageTemplates([
                     PageTemplate(id="front_plain", frames=[frame], onPage=page_background),
@@ -1872,6 +2103,17 @@ PAPER_PRESETS: dict[str, tuple[float, float]] = {
     "my_cream_80": (0.0675, 0.60),
     "my_white_80": (0.0515, 0.60),
 }
+
+# Dense GSM ladder for the printer's cover drawer. Bulk is calibrated so that
+# 90 GSM reproduces the current 606-page / 36.56 mm spine exactly.
+GSM_BULK = 1.3222
+GSM_VALUES = tuple(range(45, 161, 5)) + (170, 176, 180, 200)
+COVER_SPINE_ALLOWANCE_MM = 0.50
+
+
+def spine_mm_for_gsm(gsm: int, pages: int) -> float:
+    sheets = pages / 2.0
+    return round(sheets * (gsm * GSM_BULK / 1000.0) + COVER_SPINE_ALLOWANCE_MM, 2)
 
 
 def register_arabic_display() -> str:
@@ -2330,11 +2572,11 @@ def front_cover(c: _canvas.Canvas) -> float:
     return portrait_dpi
 
 
-def back_cover(c: _canvas.Canvas) -> None:
-    draw_standalone_back_cover(c)
+def back_cover(c: _canvas.Canvas, kdp: bool = False) -> None:
+    draw_standalone_back_cover(c, kdp=kdp)
 
 
-def draw_spine(c: _canvas.Canvas, spine_x: float, bleed: float, spine_w: float) -> None:
+def draw_spine(c: _canvas.Canvas, spine_x: float, bleed: float, spine_w: float, kdp: bool = False) -> None:
     """Oxford library-cloth Safe-Harbor spine (zero edge borders; strictly centered)."""
     if spine_w < MIN_TEXT_SPINE_MM * mm:
         return
@@ -2367,7 +2609,7 @@ def draw_spine(c: _canvas.Canvas, spine_x: float, bleed: float, spine_w: float) 
     c.translate(spine_cx, bleed + PAGE_H / 2.0)
     c.rotate(-90)
 
-    pub_text = "FERN & SPOKE"
+    pub_text = "INDEPENDENTLY PUBLISHED" if kdp else "FERN & SPOKE"
     pub_sz = min(7.0 * s, max_across * 0.50)
     pub_w = pdfmetrics.stringWidth(pub_text, BOLD, pub_sz)
     comp_top_x = (PAGE_H / 2.0) - (0.60 * inch * sy + comp_r * 1.15)
@@ -2422,6 +2664,7 @@ def build_full_wrap_cover(
     out_path: Path,
     spine_mm: float,
     bleed_mm: float = SAFE_HARBOR_BLEED_MM,
+    kdp: bool = False,
 ) -> tuple[float, float, float]:
     bleed = bleed_mm * mm
     spine_w = spine_mm * mm
@@ -2456,7 +2699,7 @@ def build_full_wrap_cover(
     clip_back = c.beginPath()
     clip_back.rect(-bleed, -bleed, PAGE_W + bleed, PAGE_H + 2 * bleed)
     c.clipPath(clip_back, stroke=0, fill=0)
-    back_cover(c)
+    back_cover(c, kdp=kdp)
     c.restoreState()
 
     c.saveState()
@@ -2467,7 +2710,7 @@ def build_full_wrap_cover(
     portrait_dpi = front_cover(c)
     c.restoreState()
 
-    draw_spine(c, bleed + PAGE_W, bleed, spine_w)
+    draw_spine(c, bleed + PAGE_W, bleed, spine_w, kdp=kdp)
 
     c.showPage()
     c.save()
@@ -2947,7 +3190,42 @@ def draw_word(c: _canvas.Canvas, inst: dict) -> None:
     c.restoreState()
 
 
-def draw_back_cover(c: _canvas.Canvas, placed: list[dict]) -> None:
+_EAN_L = ("0001101", "0011001", "0010011", "0111101", "0100011",
+          "0110001", "0101111", "0111011", "0110111", "0001011")
+_EAN_G = ("0100111", "0110011", "0011011", "0100001", "0011101",
+          "0111001", "0000101", "0010001", "0001001", "0010111")
+_EAN_R = ("1110010", "1100110", "1101100", "1000010", "1011100",
+          "1001110", "1010000", "1000100", "1001000", "1110100")
+_EAN_PARITY = ("LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG",
+               "LGGLLG", "LGGGLL", "LGLGLG", "LGLGGL", "LGGLGL")
+
+
+def draw_ean13(c: _canvas.Canvas, value: str, x: float, y: float, w: float, h: float) -> None:
+    """Draw an EAN-13 barcode as plain rectangles (no font resources)."""
+    digits = re.sub(r"\D", "", value)
+    if len(digits) != 13:
+        raise ValueError(f"EAN-13 needs 13 digits, got {value!r}")
+    bits = "101"
+    for d, parity in zip(digits[1:7], _EAN_PARITY[int(digits[0])]):
+        bits += (_EAN_L if parity == "L" else _EAN_G)[int(d)]
+    bits += "01010"
+    for d in digits[7:]:
+        bits += _EAN_R[int(d)]
+    bits += "101"
+    module = w / len(bits)
+    c.saveState()
+    c.setFillColor(colors.black)
+    run = 0
+    for i, bit in enumerate(bits + "0"):
+        if bit == "1":
+            run += 1
+        elif run:
+            c.rect(x + (i - run) * module, y, run * module, h, stroke=0, fill=1)
+            run = 0
+    c.restoreState()
+
+
+def draw_back_cover(c: _canvas.Canvas, placed: list[dict], kdp: bool = False) -> None:
     c.setFillColor(CREAM)
     c.rect(0, 0, PAGE_W, PAGE_H, stroke=0, fill=1)
 
@@ -2972,53 +3250,77 @@ def draw_back_cover(c: _canvas.Canvas, placed: list[dict]) -> None:
     c.restoreState()
 
     # Barcode block with pure white quiet zone & hairline border.
-    bx, by, bw, bh = 30, 48, 160, 45.0
-    c.saveState()
-    c.setFillColor(HexColor("#FFFFFF"))
-    c.setStrokeColor(PAPER_LINE)
-    c.setLineWidth(0.5)
-    c.rect(bx - 8, by - 8, bw + 16, bh + 16, stroke=1, fill=1)
-    draw_barcode(c, bx, by, bw, bh)
-    c.setFillColor(INK)
-    c.setFont(F_BODY or "Times-Roman", 7.6)
-    c.drawString(bx - 5, by + bh + 12, "ISBN 978-0-667224-76-6")
-    c.setFont(F_BODY or "Times-Roman", 6.3)
-    c.setFillColor(MUTED)
-    c.drawString(bx - 5, by - 13, "FERN & SPOKE PRESS")
-    c.restoreState()
+    if kdp:
+        area_w, area_h = 2.0 * inch, 1.2 * inch
+        bx, by = PAGE_W - 0.25 * inch - area_w, 0.25 * inch
+        c.saveState()
+        c.setFillColor(HexColor("#FFFFFF"))
+        c.rect(bx, by, area_w, area_h, stroke=0, fill=1)
+        draw_ean13(
+            c, "9798152236361",
+            bx + (area_w - 1.75 * inch) / 2.0, by + 0.41 * inch,
+            1.75 * inch, 0.60 * inch,
+        )
+        c.setFillColor(INK)
+        c.setFont(F_BODY or "Times-Roman", 7.0)
+        c.drawCentredString(bx + area_w / 2.0, by + 0.165 * inch, "ISBN 979-8-1522-3636-1")
+        c.setFont(F_BODY or "Times-Roman", 5.8)
+        c.setFillColor(MUTED)
+        c.drawCentredString(bx + area_w / 2.0, by + 0.025 * inch, "INDEPENDENTLY PUBLISHED")
+        c.restoreState()
+    else:
+        bx, by, bw, bh = 30, 48, 160, 45.0
+        c.saveState()
+        c.setFillColor(HexColor("#FFFFFF"))
+        c.setStrokeColor(PAPER_LINE)
+        c.setLineWidth(0.5)
+        c.rect(bx - 8, by - 8, bw + 16, bh + 16, stroke=1, fill=1)
+        draw_ean13(c, "9798152236361", bx, by, bw, bh)
+        c.setFillColor(INK)
+        c.setFont(F_BODY or "Times-Roman", 7.6)
+        c.drawString(bx - 5, by + bh + 12, "ISBN 979-8-1522-3636-1")
+        c.setFont(F_BODY or "Times-Roman", 6.3)
+        c.setFillColor(MUTED)
+        c.drawString(bx - 5, by - 13, "FERN & SPOKE PRESS")
+        c.restoreState()
 
     # Currency pricing ledger (extra spine-hinge safe inset on right).
-    c.saveState()
-    c.setFillColor(INK)
-    lines = [("UK", "£67.95"), ("JOD", "83.14"), ("MYR", "370.64")]
-    yy = CLOUD_BOTTOM - 44
-    for label, price in lines:
-        c.setFont(F_BODY or "Times-Roman", 6.8)
-        c.setFillColor(MUTED)
-        c.drawRightString(PAGE_W - 31, yy + 9.5, label)
-        c.setFont(F_BOLD or "Times-Bold", 11.8)
+    if not kdp:
+        c.saveState()
         c.setFillColor(INK)
-        c.drawRightString(PAGE_W - 29, yy, price)
-        yy -= 26
-    c.restoreState()
+        lines = [("UK", "£67.95"), ("JOD", "83.14"), ("MYR", "370.64")]
+        yy = CLOUD_BOTTOM - 44
+        for label, price in lines:
+            c.setFont(F_BODY or "Times-Roman", 6.8)
+            c.setFillColor(MUTED)
+            c.drawRightString(PAGE_W - 31, yy + 9.5, label)
+            c.setFont(F_BOLD or "Times-Bold", 11.8)
+            c.setFillColor(INK)
+            c.drawRightString(PAGE_W - 29, yy, price)
+            yy -= 26
+        c.restoreState()
 
     # Bottom colophon bar
     c.saveState()
     c.setFillColor(INK)
     c.setFont(F_BODY or "Times-Roman", 7.0)
-    c.drawCentredString(PAGE_W / 2, 24,
-                        "OUTRIDING THE MAP   ·   ETHELRED FERNSBY   ·   UNITED KINGDOM")
+    if kdp:
+        c.drawString(22, 24, "OUTRIDING THE MAP   ·   ETHELRED FERNSBY")
+    else:
+        c.drawCentredString(
+            PAGE_W / 2, 24,
+            "OUTRIDING THE MAP   ·   ETHELRED FERNSBY   ·   UNITED KINGDOM")
     c.restoreState()
 
 
 _PLACED_CACHE: list[dict] | None = None
 
 
-def draw_standalone_back_cover(c: _canvas.Canvas) -> None:
+def draw_standalone_back_cover(c: _canvas.Canvas, kdp: bool = False) -> None:
     global _PLACED_CACHE
     if _PLACED_CACHE is None:
         _PLACED_CACHE, _ = pack()
-    draw_back_cover(c, _PLACED_CACHE)
+    draw_back_cover(c, _PLACED_CACHE, kdp=kdp)
 
 
 
@@ -3289,6 +3591,8 @@ Generated: {datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}
 
   [PRINT FILE 2 — FULL-WRAP COVER]
   Filename  : {cover_name}
+  Note      : this folder holds one wrap for every GSM; the file name starts with the
+              GSM and the spine, e.g. 080GSM_SPINE-32.55mm_...pdf. Pick yours.
   Layout    : 1 single landscape wrap sheet [Bleed + Back + Spine + Front + Bleed]
   Full Size : {wrap_w_mm:.2f} x {wrap_h_mm:.2f} mm  ({wrap_w_mm / 25.4:.3f} x {wrap_h_mm / 25.4:.3f} in)
   Trim Box  : {trim_w_mm:.2f} x {trim_h_mm:.2f} mm per cover + {spine_mm:.2f} mm spine
@@ -3297,10 +3601,18 @@ Generated: {datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}
   SHA-256   : {cover_sha}
 
   [REFERENCE ONLY — DO NOT SEND TO PRESS]
-  03_VISUAL_PROOF_DO_NOT_PRINT/ : PNG previews showing cyan trim & magenta fold guides.
-  04_CHECKSUMS_SHA256.txt       : Cryptographic verification hashes for both PDFs.
-  05_EDITORIAL_QA_CERTIFICATE.txt: Machine-checked pagination, BiDi, dialect and route ledger.
-  06_LICENSE.txt                : Project licence.
+  02_DO_NOT_PRINT_REFERENCE/01_VISUAL_PROOF_DO_NOT_PRINT/ : PNG previews showing cyan trim & magenta fold guides.
+  02_DO_NOT_PRINT_REFERENCE/02_CHECKSUMS_QA_LICENSE_DO_NOT_PRINT/04_CHECKSUMS_SHA256.txt : Cryptographic verification hashes for both PDFs.
+  02_DO_NOT_PRINT_REFERENCE/02_CHECKSUMS_QA_LICENSE_DO_NOT_PRINT/05_EDITORIAL_QA_CERTIFICATE.txt : Machine-checked pagination, BiDi, dialect and route ledger.
+  02_DO_NOT_PRINT_REFERENCE/02_CHECKSUMS_QA_LICENSE_DO_NOT_PRINT/06_LICENSE.txt : Project licence.
+
+  FOLDER MAP
+  --------------------------------------------------------------------------------
+  00_READ_FIRST_PRINT_SPECIFICATIONS.txt        (this file, at the root)
+  01_PRINT_HERE/01_INTERIOR_PLEASE_PRINT/       the interior PDF
+  01_PRINT_HERE/02_COVER_WRAP_PLEASE_PRINT/     one cover wrap per text-paper GSM (090 GSM is the reference)
+  02_DO_NOT_PRINT_REFERENCE/01_VISUAL_PROOF_DO_NOT_PRINT/     PNG proofs only
+  02_DO_NOT_PRINT_REFERENCE/02_CHECKSUMS_QA_LICENSE_DO_NOT_PRINT/  checksums, QA certificate, licence
 
 2. MANDATORY INSTRUCTIONS FOR BROKER / ARRANGEMENT / PREPRESS OPERATORS
 --------------------------------------------------------------------------------
@@ -3360,6 +3672,47 @@ def write_cross_os_zip(
             work.unlink()
 
 
+_KDP_CALIPERS = {"CREAM": 0.0635, "WHITE": 0.0572, "GROUNDWOOD": 0.059686}
+
+
+def build_amazon_set(pages: int, contents_pdf: Path, size_tag: str, bleed_mm: float) -> Path:
+    """Rebuild the Amazon KDP companion folder (manuscript + per-paper wraps)."""
+    amazon = DIST / "amazon"
+    if amazon.exists():
+        for old in amazon.glob("*"):
+            if old.is_file():
+                old.unlink()
+    amazon.mkdir(parents=True, exist_ok=True)
+    manuscript_name = f"01_manuscript_KDP_{size_tag}_{pages}p.pdf"
+    (amazon / manuscript_name).write_bytes(contents_pdf.read_bytes())
+    spines = [(label, round(pages * caliper, 2)) for label, caliper in _KDP_CALIPERS.items()]
+    for label, spine in spines:
+        build_full_wrap_cover(
+            amazon / f"02_cover_KDP_{label}_SPINE-{spine:.2f}mm.pdf",
+            spine_mm=spine, bleed_mm=bleed_mm, kdp=True,
+        )
+    notes = f"""AMAZON KDP UPLOAD SET
+================================================================================
+Manuscript : {manuscript_name}  ({pages} pages, 6 x 9 in, black interior, no bleed)
+ISBN       : 9798152236361  (display 979-8-1522-3636-1)
+Imprint    : Independently published
+Author     : Ethelred Fernsby (pen name)
+Title      : Outriding the Map
+Subtitle   : London to Kuala Lumpur
+Cover      : choose the file matching the paper selected in KDP:
+             CREAM      -> spine {spines[0][1]:.2f} mm
+             WHITE      -> spine {spines[1][1]:.2f} mm
+             GROUNDWOOD -> spine {spines[2][1]:.2f} mm (matches KDP's 606-page calculator)
+Cover finish: Glossy or Matte (KDP setting, not in the file)
+Barcode    : printed on the cover; in KDP tick "Yes, my cover has a barcode"
+Price      : no cover price printed (KDP sets it in Rights & Pricing)
+AI notice  : Texts AI-generated; Images AI-generated; Translations AI-generated
+             (answer the KDP AI question honestly)
+"""
+    (amazon / "00_KDP_SETUP_AND_DISCLOSURE.txt").write_text(notes, encoding="utf-8")
+    return amazon
+
+
 def _release_main() -> None:
     parser = argparse.ArgumentParser(description="Build & package press-ready Oxford Edition ZIP.")
     parser.add_argument("--paper", choices=tuple(PAPER_PRESETS.keys()), default="safe_harbor")
@@ -3369,6 +3722,10 @@ def _release_main() -> None:
                         help="Skip rebuilding the interior PDF; rebuild the cover from it, then audit and package.")
     parser.add_argument("--check-only", action="store_true",
                         help="Run manuscript, pagination, BiDi and cover audits; do not build.")
+    parser.add_argument("--ordinary-only", action="store_true",
+                        help="Build only the ordinary press ZIP (skip the Amazon KDP folder).")
+    parser.add_argument("--amazon-only", action="store_true",
+                        help="Build only the Amazon KDP folder (skip the GSM ladder and ZIP).")
     args = parser.parse_args()
 
     if args.check_only:
@@ -3400,6 +3757,34 @@ def _release_main() -> None:
     print(f"  Cover built: {wrap_w_mm:.2f} x {wrap_h_mm:.2f} mm (spine {spine_mm:.2f} mm, portrait {portrait_dpi:.0f} DPI)")
     _assert_clean(_back_cover_audit_errors(DIST / "back_cover.pdf"), "BACK-COVER WORD CLOUD")
 
+    trim_w_in = PAGE_W / inch
+    trim_h_in = PAGE_H / inch
+    size_tag = "6x9in" if (abs(trim_w_in - 6.0) < 0.02 and abs(trim_h_in - 9.0) < 0.02) else f"{PAGE_W/mm:.0f}x{PAGE_H/mm:.0f}mm"
+    if not args.ordinary_only:
+        amazon_dir = build_amazon_set(pages, contents_pdf, size_tag, args.bleed_mm)
+        print(f"  Amazon KDP set rebuilt: {amazon_dir}")
+    if args.amazon_only:
+        return
+
+    print("\n=== STEP 2b/5: Building Cover Wraps for the GSM Ladder ===")
+    gsm_dir = DIST / "covers_by_gsm"
+    gsm_dir.mkdir(parents=True, exist_ok=True)
+    gsm_entries: list[tuple[str, bytes]] = []
+    gsm_spines: list[tuple[int, float]] = []
+    gsm_sha: dict[int, str] = {}
+    for gsm in GSM_VALUES:
+        gsm_spine = spine_mm_for_gsm(gsm, even_pages)
+        gsm_name = (
+            f"{gsm:03d}GSM_SPINE-{gsm_spine:.2f}mm_02_COVER_FULL-WRAP-WITH-BLEED-{args.bleed_mm:.3f}mm.pdf"
+        )
+        gsm_pdf = gsm_dir / gsm_name
+        build_full_wrap_cover(gsm_pdf, spine_mm=gsm_spine, bleed_mm=args.bleed_mm)
+        payload = gsm_pdf.read_bytes()
+        gsm_sha[gsm] = hashlib.sha256(payload).hexdigest()
+        gsm_entries.append((f"01_PRINT_HERE/02_COVER_WRAP_PLEASE_PRINT/{gsm_name}", payload))
+        gsm_spines.append((gsm, gsm_spine))
+    print(f"  GSM covers built: {len(gsm_entries)} ({GSM_VALUES[0]}–{GSM_VALUES[-1]} GSM)")
+
     print("\n=== STEP 3/5: Deep Preflight Verification Audit ===")
     int_audit = audit_pdf(
         contents_pdf, role="INTERIOR", expected_pages_max=699,
@@ -3424,16 +3809,16 @@ def _release_main() -> None:
     print(f"  Generated {len(proof_files)} visual proof PNG(s)")
 
     print("\n=== STEP 5/5: Packing Universal Broker-Proof ZIP ===")
-    trim_w_in = PAGE_W / inch
-    trim_h_in = PAGE_H / inch
-    size_tag = "6x9in" if (abs(trim_w_in - 6.0) < 0.02 and abs(trim_h_in - 9.0) < 0.02) else f"{PAGE_W/mm:.0f}x{PAGE_H/mm:.0f}mm"
 
     interior_name = f"01_INTERIOR_SINGLE-PAGES-DO-NOT-IMPOSE_{size_tag}_{int_audit['pages']}pages.pdf"
-    cover_name = f"02_COVER_FULL-WRAP-WITH-SPINE_BLEED-{args.bleed_mm:.3f}mm_SPINE-{spine_mm:.2f}mm.pdf"
+    reference_spine = spine_mm_for_gsm(90, even_pages)
+    cover_name = f"090GSM_SPINE-{reference_spine:.2f}mm_02_COVER_FULL-WRAP-WITH-BLEED-{args.bleed_mm:.3f}mm.pdf"
+    interior_rel = f"01_PRINT_HERE/01_INTERIOR_PLEASE_PRINT/{interior_name}"
+    cover_rel = f"01_PRINT_HERE/02_COVER_WRAP_PLEASE_PRINT/{cover_name}"
 
     readme_txt = build_readme_spec(
-        interior_name=interior_name,
-        cover_name=cover_name,
+        interior_name=interior_rel,
+        cover_name=cover_rel,
         pages=int_audit["pages"],
         profile_name=profile_name,
         spine_mm=spine_mm,
@@ -3442,39 +3827,51 @@ def _release_main() -> None:
         wrap_h_mm=wrap_h_mm,
         portrait_dpi=portrait_dpi,
         interior_sha=int_audit["sha256"],
-        cover_sha=cov_audit["sha256"],
+        cover_sha=gsm_sha[90],
     )
+    gsm_readme = [
+        "", "COVER FILES BY INTERIOR TEXT-PAPER GSM", "-" * 44,
+        f"Bulk used: {GSM_BULK:.4f}. Calibration: 90 GSM -> {spine_mm_for_gsm(90, even_pages):.2f} mm for {even_pages} pages.",
+        "Choose the file in 01_PRINT_HERE/02_COVER_WRAP_PLEASE_PRINT matching your text paper. If your stock's bulk differs, recalculate first.",
+        "",
+    ]
+    for gsm, gsm_spine in gsm_spines:
+        gsm_readme.append(f"  {gsm:3d} GSM  ->  spine {gsm_spine:.2f} mm")
+    readme_txt += "\n".join(gsm_readme) + "\n"
     checksums_txt = (
         "# SHA-256 Tamper Verification Checksums (DO NOT MODIFY PRINT PDFs)\n"
-        f"{int_audit['sha256']}  {interior_name}\n"
-        f"{cov_audit['sha256']}  {cover_name}\n"
+        f"{int_audit['sha256']}  {interior_rel}\n"
+        f"{gsm_sha[90]}  {cover_rel}\n"
     )
     qa_txt = build_qa_certificate(
         pages=int_audit["pages"], profile_name=profile_name, spine_mm=spine_mm,
-        portrait_dpi=portrait_dpi, int_audit=int_audit, cov_audit=cov_audit,
+        portrait_dpi=portrait_dpi, int_audit=int_audit,
+        cov_audit=dict(cov_audit, sha256=gsm_sha[90]),
     )
 
     entries: list[tuple[str, bytes]] = [
         ("00_READ_FIRST_PRINT_SPECIFICATIONS.txt", readme_txt.encode("utf-8")),
-        (interior_name, contents_pdf.read_bytes()),
-        (cover_name, cover_pdf.read_bytes()),
-        ("04_CHECKSUMS_SHA256.txt", checksums_txt.encode("utf-8")),
-        ("05_EDITORIAL_QA_CERTIFICATE.txt", qa_txt.encode("utf-8")),
+        (interior_rel, contents_pdf.read_bytes()),
+        ("02_DO_NOT_PRINT_REFERENCE/02_CHECKSUMS_QA_LICENSE_DO_NOT_PRINT/04_CHECKSUMS_SHA256.txt", checksums_txt.encode("utf-8")),
+        ("02_DO_NOT_PRINT_REFERENCE/02_CHECKSUMS_QA_LICENSE_DO_NOT_PRINT/05_EDITORIAL_QA_CERTIFICATE.txt", qa_txt.encode("utf-8")),
     ]
     licence = ROOT / "LICENSE"
     if licence.exists():
-        entries.append(("06_LICENSE.txt", licence.read_bytes()))
+        entries.append(("02_DO_NOT_PRINT_REFERENCE/02_CHECKSUMS_QA_LICENSE_DO_NOT_PRINT/06_LICENSE.txt", licence.read_bytes()))
     for pf in proof_files:
-        entries.append((f"03_VISUAL_PROOF_DO_NOT_PRINT/{pf.name}", pf.read_bytes()))
+        entries.append((f"02_DO_NOT_PRINT_REFERENCE/01_VISUAL_PROOF_DO_NOT_PRINT/{pf.name}", pf.read_bytes()))
+    entries.extend(gsm_entries)
 
     zip_name = f"Outriding-the-Map_PRESS-READY-DELIVERY_{size_tag}_{int_audit['pages']}p.zip"
     zip_path = DIST / zip_name
     zip_comment = (
         f"Outriding the Map Press-Ready Package | {int_audit['pages']}p {size_tag} | "
         f"Spine {spine_mm:.2f}mm | Bleed {args.bleed_mm:.3f}mm | "
-        f"Interior SHA256={int_audit['sha256']} | Cover SHA256={cov_audit['sha256']}"
+        f"Interior SHA256={int_audit['sha256']} | Cover SHA256={gsm_sha[90]}"
     )
     write_cross_os_zip(zip_path, "Outriding-the-Map_PRESS-READY", entries, zip_comment)
+
+
 
     # Clean temporary staging directory while keeping clean PDFs in book/dist/
     for pf in proof_files:
@@ -3700,13 +4097,16 @@ def _layout_audit_errors(pdf_path: Path) -> list[str]:
         errors.append(f"Before We Start  must start on page 8 (found {before})")
     if "Day 569" in "\n".join(texts) and sum(t.count("Day 569") for t in texts) != 1:
         errors.append("Day 569 appears more than once in the compiled interior")
-    if "Day 714" not in texts[-1] and "Day 714" not in texts[-2]:
+    glossary_page = next(
+        (i for i, t in enumerate(texts)
+         if i > len(texts) - 40 and any(l.strip() in ("GLOSSARY", "CONCORDANCE") for l in t.splitlines())),
+        len(texts),
+    )
+    closing = "\n".join(texts[max(0, glossary_page - 6):glossary_page])
+    if "Day 714" not in closing:
         errors.append("final Day 714 log is missing from the last opening")
-    last = texts[-1]
-    if not last.strip() and len(texts) > 1:
-        last = texts[-2]
-    if "fiction" not in last or "invent to get home" not in last:
-        errors.append("the final page is not the fiction reveal")
+    if "fiction" not in closing or "invent to get home" not in closing:
+        errors.append("the fiction reveal is missing from the closing pages")
     return errors
 
 
