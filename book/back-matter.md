@@ -30,7 +30,7 @@ AR=أمي، كمان مدرّسة، ظلت بلندن معظم الوقت ورج
 NAME=Grandad Arthur
 EN=My grandad in Ipswich, who got ill in the winter and got better slowly.
 MS=Atuk saya di Ipswich, yang sakit pada musim sejuk dan sembuh perlahan-lahan.
-AR=جدّي بـإبسويتش، اللي مرض بالشتا وبعدين صار أحسن بشوي بشوي.
+AR=جدي بإبسويتش، اللي مرض بالشتا وبعدين تحسن شوي شوي.
 :::
 
 :::person
@@ -44,7 +44,7 @@ AR=المرشد تبعنا عبر صحرا تركمانستان، اللي حك�
 NAME=Haziq
 EN=A fourteen-year-old in Malacca with a fixed-gear bike, no brakes and no fear.
 MS=Budak empat belas tahun di Melaka dengan basikal gear tetap, tiada brek dan tiada takut.
-AR=ولد عمره أربعتاشر بملقا، عنده بسكليت غيار ثابت بلا فرامل وبلا خوف.
+AR=ولد عمره أربعتعش بملاكا، عنده بسكليت غيار ثابت بلا فرامل وبلا خوف.
 :::
 
 :::person
@@ -58,14 +58,14 @@ AR=ولد بيزد أبوه كان يشتغل على مكتب الفندق؛ ت�
 NAME=Emir
 EN=A boy in Mostar who liked Dover so much that I gave him away, and I still miss that dinosaur.
 MS=Budak di Mostar yang sangat suka Dover sampai saya berikannya, dan saya masih rindukan dinosaur itu.
-AR=ولد بموستار حب دوفير كتير لدرجة إني عطيته إياه، ولسا مشتاق لهالديناصور.
+AR=ولد بموستار حب دوفر كتير لدرجة إني عطيته إياه، ولسا مشتاق لهالديناصور.
 :::
 
 :::person
 NAME=Aisyah
 EN=Thirteen, the daughter of the guesthouse in Penang, who met me in the courtyard and said, "Aku Aisyah."
 MS=Tiga belas tahun, anak perempuan homestay di Pulau Pinang, yang menemui saya di laman dan berkata, "Aku Aisyah."
-AR=عمرها تلاتاشر، بنت البيت اللي سكنا فيه ببينانغ، استقبلتني بالحوش وقالت، "أنا عايشة."
+AR=عمرها تلتعش، بنت أصحاب بيت الضيافة اللي سكنا فيه ببينانغ، استقبلتني بالحوش وقالت، "أنا عايشة."
 :::
 
 :::person
@@ -79,21 +79,21 @@ AR=ولد جورجي من عمري علّمني إنه العقدة بالخين
 NAME=Sasha
 EN=A Russian boy of twelve whose English came from video games, which was mostly enough.
 MS=Budak Rusia berumur dua belas tahun yang bahasa Inggerisnya datang dari permainan video, dan kebanyakannya cukup.
-AR=ولد روسي عمره تناشر، إنجليزيته جاية من ألعاب الفيديو، وكانت كافية غالب الوقت.
+AR=ولد روسي عمره اتنعش، إنجليزيته جاية من ألعاب الفيديو، وكانت كافية غالب الوقت.
 :::
 
 :::person
 NAME=Camille
 EN=A French girl of nine at the first campsite, who shared her chocolate and taught me to say "dank u wel", which I then said wrong.
 MS=Gadis Perancis berumur sembilan di tapak khemah pertama, yang berkongsi coklatnya dan mengajar saya menyebut "dank u wel", yang kemudian saya sebut dengan salah.
-AR=بنت فرنسية عمرها تسع بأول مخيم، شاركتني شوكولاتتها وعلّمتني أقول "dank u wel"، وبعدين قلتها غلط.
+AR=بنت فرنسية عمرها تسع سنين بأول مخيم، شاركتني شوكولاتتها وعلّمتني أقول "dank u wel"، وبعدين قلتها غلط.
 :::
 
 :::person
 NAME=Aziz
 EN=A truck driver on the road to Osh with a moustache and a laugh like a door falling off.
 MS=Pemandu trak di jalan ke Osh bermisai dengan tawa macam pintu tercabut.
-AR=سائق شاحنة على الطريق لعوش، عنده شنب وضحكة متل باب واقع.
+AR=سائق شاحنة على الطريق لأوش، عنده شنب وضحكة متل باب واقع.
 :::
 
 :::person
@@ -114,7 +114,7 @@ AR=صياد عقبان بأولغي، حط القفاز على إيدي وقال
 NAME=Pak Faizal
 EN=The father of the Penang guesthouse, who took me for roti canai and teh tarik and watched in silence, which is a skill.
 MS=Bapa homestay di Pulau Pinang yang membawa saya makan roti canai dan teh tarik, dan memerhati dalam diam, yang itu satu kemahiran.
-AR=أبو البيت اللي سكنا فيه ببينانغ، أخدني على روتي تشناي وشاي تاريك، وراقب من دون حكي، وهاد بحد ذاته مهارة.
+AR=صاحب بيت الضيافة اللي سكنا فيه ببينانغ، أخدني على روتي تشاناي وشاي تاريك، وراقب من دون حكي، وهاد بحد ذاته مهارة.
 :::
 
 :::person
@@ -135,28 +135,28 @@ AR=عمره تمان سنين، أكل دودة بتحدي، وكان لحاله
 NAME=Aizada
 EN=A Kyrgyz girl of twelve who could ride a horse sideways, backwards and, once, standing up.
 MS=Gadis Kyrgyz berumur dua belas yang boleh menunggang kuda mengiring, ke belakang, dan sekali, berdiri.
-AR=بنت قيرغيزية عمرها تناشر، كانت تركب الخيل بالعرض، بالعكس، ومرة واقفة.
+AR=بنت قيرغيزية عمرها اتنعش، كانت تركب الخيل بالعرض، بالعكس، ومرة واقفة.
 :::
 
 :::person
 NAME=Nurul
 EN=Fourteen, the fisherman's daughter, who had a theory about everything and made me do her homework with her.
 MS=Empat belas tahun, anak perempuan nelayan, yang ada teori tentang segala-galanya dan membuat saya buat kerja rumah bersamanya.
-AR=عمرها أربعتاشر، بنت الصياد، عندها نظرية بكل شي وخلتني أعمل واجباتها معها.
+AR=عمرها أربعتعش، بنت الصياد، عندها نظرية بكل شي وخلتني أعمل واجباتها معها.
 :::
 
 :::person
 NAME=Bea
 EN=Dad's friend in Deptford, a teacher with a sofa and a cat that hated me; she told Dad to sit down and he sat.
 MS=Kawan Ayah di Deptford, guru yang ada sofa dan kucing yang membenci saya; dia menyuruh Ayah duduk dan Ayah duduk.
-AR=صاحبة أبوي بدفدفورد، مدرّسة عندها كنبة وقطة بتح كرهني؛ قالت لأبوي اقعد، وقعد.
+AR=صاحبة أبوي بديبتفورد، مدرسة عندها كنبة وقطة بتكرهني؛ قالت لأبوي اقعد، وقعد.
 :::
 
 :::person
 NAME=Jonas
 EN=A German boy who kicked a ball at me until I kicked it back, which was the whole lesson.
 MS=Budak Jerman yang menendang bola ke arah saya sampai saya tendang balik, dan itulah seluruh pelajarannya.
-AR=ولد ألماني ظل يرذفلي الطابة لحتى رذفتها رد له، وهاد كان الدرس كله.
+AR=ولد ألماني ظل يركل لي الطابة لحتى ركلتها رد له، وهاد كان الدرس كله.
 :::
 
 :::person
@@ -170,28 +170,28 @@ AR=بنت بمخيم سكوبيه انفكّت إسورتها؛ خليت الخ�
 NAME=Aigul
 EN=The guesthouse owner in Karakol who fed me soup and dumplings and sent us off with a jar of jam.
 MS=Pemilik homestay di Karakol yang menjamukan saya sup dan ladu dan menghantar kami pergi dengan sebalang jem.
-AR=صاحبة البيت اللي سكنا فيه بكاراكول، عشّتني شوربة وعجينة ومشينا وهي معطيتنا برطمان مربى.
+AR=صاحبة البيت اللي سكنا فيه بكاراكول، طعمتني شوربة ومانتي ومشينا وهي معطيتنا مرطبان مربى.
 :::
 
 :::person
 NAME=Adam
 EN=Aisyah's ten-year-old brother, who put fourteen candles on my cake and then one more for luck.
 MS=Adik Aisyah yang sepuluh tahun, yang meletakkan empat belas lilin pada kek saya dan satu lagi untuk tuah.
-AR=أخو عايشة عمره عشر سنين، حط أربعتاشر شمعة على كيكتي وبعدين زيادة وحدة للحظ.
+AR=أخو عايشة عمره عشر سنين، حط أربعتعش شمعة على كيكتي وزاد وحدة للحظ.
 :::
 
 :::person
 NAME=Mak Jah
 EN=Pak Hamid's wife, who took one look at me and decided I was underfed, a decision she acted on three times a day.
 MS=Isteri Pak Hamid, yang pandang saya sekali dan memutuskan saya kurang makan, keputusan yang dia laksanakan tiga kali sehari.
-AR=مرت حامد، اللي نظرت عليّ مرة وقررت إني ناقص أكل، وقرارها هاد نفذته تلات مرات باليوم.
+AR=مرت باك حميد، اللي اتطلعت عليّ مرة وقررت إني ناقصني أكل، وقرارها هاد نفذته تلات مرات باليوم.
 :::
 
 :::person
 NAME=Femke
 EN=A Dutch girl of nine with a bike basket full of apples, who spoke better English than I did, which I found insulting and then convenient.
 MS=Gadis Belanda berumur sembilan dengan bakul basikal penuh epal, yang berbahasa Inggeris lebih baik daripada saya, mula-mula saya rasa terhina, kemudian senang.
-AR=بنت هولندية عمرها تسع، سلّتها ملانة تفاح، إنجليزيتها كانت أحسن مني، وهاد أول شي عصّبني وبعدين ريحني.
+AR=بنت هولندية عمرها تسع سنين، سلّتها ملانة تفاح، إنجليزيتها كانت أحسن مني، وهاد أول شي عصّبني وبعدين ريحني.
 :::
 
 :::person
@@ -205,7 +205,7 @@ AR=بنت بغراتس دخلتني لعبة ورق ما فهمتها؛ ربحت
 NAME=Miha
 EN=The bike mechanic in Ljubljana who fixed Dad's rack in an alley behind the market and laughed at us.
 MS=Mekanik basikal di Ljubljana yang membaiki rak basikal Ayah di lorong belakang pasar dan mentertawakan kami.
-AR=ميكانيكي البسكليتات بلبليانا، صلّح حمالة بسكليت أبوي بزقاق ورا السوق وضحك علينا.
+AR=ميكانيكي البسكليتات بليوبليانا، صلّح حمالة بسكليت أبوي بزقاق ورا السوق وضحك علينا.
 :::
 
 :::person
@@ -233,7 +233,7 @@ AR=صياد بالقرية، بيته مرق من فيضانات كتير ورح
 NAME=Mak Long
 EN=Pak Long's wife, who cooked for everyone, and who made the cake for my fifteenth birthday.
 MS=Isteri Pak Long, yang memasak untuk semua orang, dan yang membuat kek untuk hari jadi kelima belas saya.
-AR=مرت لونغ، اللي كانت تطبخ للكل، وهي اللي عملت كيكة عيد ميلادي الخمستاشر.
+AR=مرت باك لونغ، اللي كانت تطبخ للكل، وهي اللي عملت كيكة عيد ميلادي الخمستاشر.
 :::
 
 :::person
@@ -252,16 +252,16 @@ AR=ستّي، رسايلها ريحتها لافندر، بتبعت بلايز �
 
 :::person
 NAME=Zef
-EN=A pie seller in Tirana with arms like an oven, who gave me a taste of the spinach one and the cheese one.
-MS=Penjual pai di Tirana dengan lengan macam ketuhar, yang memberi saya rasa pai bayam dan pai keju.
-AR=بيّاع فطائر بتيرانا، ذراعينه متل الفرن، عطاني أذوق تبعة السبانخ وتبعة الجبنة.
+EN=A pie seller in Shkodër with arms like an oven, who gave me a taste of the spinach one and the cheese one.
+MS=Penjual pai di Shkodër dengan lengan macam ketuhar, yang memberi saya rasa pai bayam dan pai keju.
+AR=بياع فطائر بشكودرا، إيديه متل الفرن، عطاني أذوق اللي بالسبانخ واللي بالجبنة.
 :::
 
 :::person
 NAME=Ardit
-EN=A boy in Tirana with a tortoise under the table, who made me hold the lettuce and showed me that the hole in the page had a window.
-MS=Budak di Tirana dengan kura-kura di bawah meja, yang memaksa saya memegang salad dan menunjukkan lubang di halaman itu kini ada tingkap.
-AR=ولد بتيرانا عنده سلحفاة تحت الطاولة، خلاني أمسك الخس وفرجاني إنه الخرم بالصفحة صار شباك.
+EN=A boy in Shkodër with a tortoise under the table, who made me hold the lettuce and showed me that the hole in the page had a window.
+MS=Budak di Shkodër dengan kura-kura di bawah meja, yang memaksa saya memegang salad dan menunjukkan bahawa lubang di halaman itu kini ada tingkap.
+AR=ولد بشكودرا عنده سلحفاة تحت الطاولة، خلاني أمسك الخس وفرجاني إنه الخزق بالصفحة صار شباك.
 :::
 
 :::person
@@ -296,14 +296,14 @@ AR=صاحب الدكان بفينزبري بارك، بيحكي أربع لغا�
 NAME=Mak Cik Salmah
 EN=The mother of the Penang guesthouse, who fed me nasi lemak and made a yellow cake for my fourteenth birthday.
 MS=Ibu homestay di Pulau Pinang, yang menyajikan saya nasi lemak dan membuat kek kuning untuk hari jadi keempat belas saya.
-AR=أم البيت اللي سكنا فيه ببينانغ، عشّتني ناسي لماك وعملت كيكة صفرا لعيد ميلادي الرابععش.
+AR=صاحبة بيت الضيافة اللي سكنا فيه ببينانغ، طعمتني ناسي ليماك وعملت كيكة صفرا لعيد ميلادي الأربعتعش.
 :::
 
 :::person
 NAME=Vakhtang
 EN=The uncle at Giorgi's table who made a long speech, and at the end everyone said "Vakhtang!" and drank.
 MS=Bapa saudara di meja Giorgi yang berucap panjang, dan pada akhirnya semua orang berkata "Vakhtang!" dan minum.
-AR=العم على سفرة جيورجي اللي حكى حكي طويل، وبالآخر الكل قال "فاختانغ!" وشربوا.
+AR=العم على سفرة غيورغي اللي حكى حكي طويل، وبالآخر الكل قال "فاختانغ!" وشربوا.
 :::
 
 :::person
@@ -317,7 +317,7 @@ AR=الرجال ببيشكيك اللي ركّبلي بسكليتي الجديد
 NAME=Anding
 EN=A Bidayuh boy my age at the longhouse, who translated for his mother and let me blow a dart at a banana.
 MS=Budak Bidayuh sebaya saya di rumah panjang, yang menjadi jurubahasa untuk ibunya dan membenarkan saya meniup damak ke arah pisang.
-AR=ولد بدايوح من عمري بالبيت الطويل، ترجم لإمه وخلاني أنفخ سهم على موزة.
+AR=ولد بيدايوه من عمري بالبيت الطويل، ترجم لأمه وخلاني أنفخ سهم على موزة.
 :::
 
 :::person
@@ -345,14 +345,14 @@ AR=ولد بإيطاليا ما كان يحكي إنجليزي وما كان م�
 NAME=Milena
 EN=The woman who ran the bakery in Ljubljana and taught me to say "hvala" properly.
 MS=Wanita yang menguruskan kedai roti di Ljubljana dan mengajar saya menyebut "hvala" dengan betul.
-AR=المرأة اللي كانت تدير المخبز بلبليانا وعلّمتني أقول "هفالا" صح.
+AR=المرا اللي كانت تدير المخبز بليوبليانا وعلمتني أقول "هفالا" صح.
 :::
 
 :::person
 NAME=Luka
 EN=A boy from the next building in Ljubljana; we played a game with stones until it got dark.
 MS=Budak dari bangunan sebelah di Ljubljana; kami bermain permainan batu sampai gelap.
-AR=ولد من العمارة اللي جنبنا بلبليانا؛ لعبنا لعبة حجار لحتى عتمت.
+AR=ولد من العمارة اللي جنبنا بليوبليانا؛ لعبنا لعبة حجار لحتى عتمت.
 :::
 
 :::person
@@ -380,21 +380,21 @@ AR=ولد يوناني قريب من أثينا معه طابة وضحكة في�
 NAME=Elif
 EN=A girl at the pension in Göreme.
 MS=Gadis di rumah tumpangan di Göreme.
-AR=بنت بالنُزل بغورمه.
+AR=بنت بالنزل بغوريمه.
 :::
 
 :::person
 NAME=Emre
 EN=The eleven-year-old son of the bike shop owner in Erzurum, who handed me a rag and a toothbrush and pointed at the chain.
 MS=Anak lelaki pemilik kedai basikal di Erzurum, sebelas tahun, yang memberi saya kain buruk dan berus gigi lalu menunjuk ke rantai.
-AR=ابن صاحب محل البسكليتات بأرضروم، عمره إحدعشر، عطاني خرقاية وفرشاية أسنان وأشار على السلسلة.
+AR=ابن صاحب محل البسكليتات بأرضروم، عمره حدعش، عطاني خرقة وفرشاية أسنان وأشار على السلسلة.
 :::
 
 :::person
 NAME=Nursultan
 EN=A friend in Karakol with a sled and no fear; we wore out my boots going down the hill by the river.
 MS=Kawan di Karakol dengan kereta luncur dan tiada takut; kami menghabiskan kasut but saya menuruni bukit di tepi sungai.
-AR=صاحب بكاراكول عنده زلاجة وبلا خوف؛ بلّينا بوتي ننزل من التلة جنب النهر.
+AR=صاحب بكاراكول عنده زلاجة وبلا خوف؛ هرينا بوتي وإحنا ننزل من التلة جنب النهر.
 :::
 
 :::person
@@ -408,56 +408,56 @@ AR=ولد بكاراكول كان يلعب كرة القدم برجل شمال �
 NAME=Aruzhan
 EN=The woman who ran the guesthouse in Kazakhstan, mother of the boy who knew everything about football and nothing about being quiet.
 MS=Wanita yang menguruskan homestay di Kazakhstan, ibu kepada budak yang tahu segala-galanya tentang bola sepak dan tiada apa-apa tentang berdiam diri.
-AR=المرأة اللي كانت تدير البيت اللي سكنا فيه بكازاخستان، أم الولد اللي بيعرف كل شي عن كرة القدم وما بيعرف شي عن السكوت.
+AR=المرا اللي كانت تدير بيت الضيافة اللي سكنا فيه بكازاخستان، أم الولد اللي بعرف كل شي عن الفوتبول وما بعرف شي عن السكوت.
 :::
 
 :::person
 NAME=Daniyar
 EN=A boy of twelve who knew everything about football and nothing about being quiet.
 MS=Budak dua belas tahun yang tahu segala-galanya tentang bola sepak dan tiada apa-apa tentang berdiam diri.
-AR=ولد عمره تناشر يعرف كل شي عن كرة القدم وما يعرف شي عن السكوت.
+AR=ولد عمره اتنعش سنة بعرف كل شي عن الفوتبول وما بعرف شي عن السكوت.
 :::
 
 :::person
 NAME=Aigerim
 EN=The mother of the house in Ölgii, where the stove was warm and the boy was called Temülen.
 MS=Ibu rumah di Ölgii, tempat tungku panas dan budak lelaki itu bernama Temülen.
-AR=أم البيت بأولغي، وين كان الدفاية دافية والولد اسمه تيمولن.
+AR=صاحبة البيت بأولغي، اللي كانت فيه الصوبة دافية والولد اسمه تيمولن.
 :::
 
 :::person
 NAME=Bat
 EN=A Mongolian boy who was very fast and very bad at losing.
 MS=Budak Mongolia yang sangat pantas dan sangat teruk dalam menerima kekalahan.
-AR=ولد منغولي، سريع كتير وسيئ كتير بخسارته.
+AR=ولد منغولي، سريع كتير وما بيتحمل الخسارة.
 :::
 
 :::person
 NAME=Phong
 EN=Our boat guide in Vietnam, who told jokes in English and laughed at them before the punchline.
 MS=Pemandu bot kami di Vietnam, yang melawak dalam bahasa Inggeris dan ketawa sebelum penamat lawaknya.
-AR=مرشد البوت تبعنا بفيتنام، كان يحكي نكات بالإنجليزي ويضحك عليها قبل ما يخلصها.
+AR=مرشد القارب تبعنا بفيتنام، كان يحكي نكات بالإنجليزي ويضحك عليهم قبل ما يكمل النكتة.
 :::
 
 :::person
 NAME=Lan
 EN=A girl of twelve in Hoi An with her own motorbike, which she was not allowed to ride but polished every day.
 MS=Gadis dua belas tahun di Hoi An dengan motosikal sendiri, yang tak dibenarkan ditunggang tetapi digilap setiap hari.
-AR=بنت عمرها تناشر بهوي آن عندها دراجة نارية خاصة، ممنوعة تسوقها بس كانت تلمّعها كل يوم.
+AR=بنت عمرها اتنعش سنة بهوي آن عندها موتور خاص فيها، ممنوعة تسوقه بس كانت تلمعه كل يوم.
 :::
 
 :::person
 NAME=Nok
 EN=The daughter at the Krabi homestay, eleven, who could climb a tree like a cat.
 MS=Anak perempuan homestay di Krabi, sebelas tahun, yang boleh memanjat pokok macam kucing.
-AR=بنت البيت اللي سكنا فيه بكرابي، عمرها إحدعشر، كانت تتسلق الشجر متل القطة.
+AR=بنت بيت الضيافة اللي سكنا فيه بكرابي، عمرها حدعش سنة، كانت تتسلق الشجر متل البسة.
 :::
 
 :::person
 NAME=Mei
 EN=Uncle Lim's daughter, eleven, who beat me at badminton so thoroughly that I had to sit down.
 MS=Anak perempuan Uncle Lim, sebelas tahun, yang menewaskan saya di badminton begitu teruk sampai saya terpaksa duduk.
-AR=بنت العم ليم، عمرها إحدعشر، غلبتني بالبادمنتون غلب كامل لدرجة إني قعدت.
+AR=بنت العم ليم، عمرها حدعش سنة، غلبتني بالبادمنتون لدرجة إني اضطريت أقعد.
 :::
 
 :::person

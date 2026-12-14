@@ -24,9 +24,9 @@ AR الدفاتر هي العمود الفقري لهاد الشي. في منه�
 
 EN I have not cleaned up the boy in these pages. If he says something ugly, that is because he said it, and I was there. I have changed a few names. I have not changed the map. The map is the map.
 
-MS Saya tak memperelok budak dalam halaman-halaman ini. Kalau dia cakap sesuatu yang buruk, itu sebab dia memang cakap begitu, dan saya ada di situ. Saya dah tukar beberapa nama. Saya tak tukar peta. Peta tetap peta.
+MS Saya tak mencantikkan watak budak dalam halaman-halaman ini. Kalau dia cakap sesuatu yang buruk, itu sebab dia memang cakap begitu, dan saya ada di situ. Saya dah tukar beberapa nama. Saya tak tukar peta. Peta tetap peta.
 
-AR أنا ما لمّعت الولد بهاي الصفحات. إذا بيقول شي بشع، فهاد لأنه قاله، وأنا كنت هناك. غيّرت كم اسم. ما غيّرت الخريطة. الخريطة هي الخريطة.
+AR أنا ما جمّلت كلام الولد بهاي الصفحات. إذا بيقول شي بشع، فهاد لأنه قاله، وأنا كنت هناك. غيّرت كم اسم. ما غيّرت الخريطة. الخريطة هي الخريطة.
 
 EN If you are twelve, this is for you. You are the only kind of reader I trust, because you still argue with books. If you are a grown-up hoping for a sensible account of cycling from London to Kuala Lumpur, I am afraid this is a book about me as well as the road, and I have not yet learned how to leave myself out.
 

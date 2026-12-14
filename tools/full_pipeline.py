@@ -866,14 +866,31 @@ def _reshape_arabic(text: str) -> str:
 
 
 # A Latin run inside an Arabic paragraph must be isolated as one LTR unit.
-# Mask each run with a private-use character, run the bidi algorithm on the
-# Arabic skeleton, then restore the run verbatim. This guarantees the run can
-# never be reordered internally, regardless of the bidi library's embedding
-# support.
-_LTR_CORE_RE = re.compile(
-    r"[A-Za-z0-9][A-Za-z0-9.,:;!?'\"/()&+\-–—]*"
-    r"(?:\s+[A-Za-z0-9][A-Za-z0-9.,:;!?'\"/()&+\-–—]*)*"
+# python-bidi 0.6 does not implement the explicit isolate controls (LRI/PDI),
+# so each run is masked with a private-use character (bidi class L), the UBA is
+# run on the Arabic skeleton, and the run is restored verbatim. This is the
+# exact behavioural equivalent of wrapping the run in U+2066 ... U+2069: the
+# run can never be reordered internally and it is placed as one unit inside
+# the RTL paragraph. Quoted runs keep the quotes and every mark that sits
+# *inside* them; sentence punctuation after a closing quote stays outside the
+# isolate so it resolves to the RTL paragraph direction and lands on the
+# correct (left) side.
+_LTR_LETTER = r"A-Za-z0-9\u00C0-\u024F\u1E00-\u1EFF"
+_LTR_WORD = rf"[{_LTR_LETTER}][{_LTR_LETTER}.,:;!?'’/&+\-–—]*"
+_LTR_QUOTED = (
+    r'"[^"\n\u0600-\u06FF]*[A-Za-z][^"\n\u0600-\u06FF]*"'
+    r'|“[^”\n\u0600-\u06FF]*[A-Za-z][^”\n\u0600-\u06FF]*”'
+    r'|(?<![\w])‘[^’\n\u0600-\u06FF]*[A-Za-z][^’\n\u0600-\u06FF]*’(?![\w])'
+    r"|(?<![\w])'[^'\n\u0600-\u06FF]*[A-Za-z][^'\n\u0600-\u06FF]*'(?![\w])"
 )
+_LTR_QUOTED_RE = re.compile(_LTR_QUOTED)
+_LTR_CORE_RE = re.compile(
+    _LTR_QUOTED + r"|" + _LTR_WORD + r"(?:\s+" + _LTR_WORD + r")*"
+)
+# Explicit isolates already present in the manuscript are authoritative: their
+# content is isolated verbatim (including sentence punctuation).
+_ISOLATE_RE = re.compile("\u2066(.*?)\u2069", re.DOTALL)
+_LTR_COMBINED_RE = re.compile(_ISOLATE_RE.pattern + "|" + _LTR_CORE_RE.pattern)
 _LTR_MASK_BASE = 0xE000
 
 
@@ -881,16 +898,23 @@ def _mask_ltr_runs(text: str) -> tuple[str, list[str]]:
     runs: list[str] = []
     out: list[str] = []
     last = 0
-    for match in _LTR_CORE_RE.finditer(text):
+    for match in _LTR_COMBINED_RE.finditer(text):
         start, end = match.span()
-        while start > 0 and text[start - 1] in "\"'([{":
-            start -= 1
-        while end < len(text) and text[end] in "\"')]}.,:;!?":
-            end += 1
-        if start < last:
+        if match.group(1) is not None:
+            run = match.group(1)
+        else:
+            run = text[start:end]
+            if not _LTR_QUOTED_RE.fullmatch(run):
+                # Keep internal punctuation ("7-Eleven", "e.g.") but leave a
+                # sentence mark after the last word to the RTL paragraph.
+                trimmed = run.rstrip(".,:;!?")
+                if trimmed:
+                    run = trimmed
+                    end = start + len(run)
+        if not run or start < last:
             continue
         out.append(text[last:start])
-        runs.append(text[start:end])
+        runs.append(run)
         out.append(chr(_LTR_MASK_BASE + len(runs) - 1))
         last = end
     out.append(text[last:])
@@ -899,9 +923,10 @@ def _mask_ltr_runs(text: str) -> tuple[str, list[str]]:
 
 def _bidi_line(reshaped_line: str) -> str:
     from bidi.algorithm import get_display
-    prepared = "\u200f" + _BIDI_STRIP_RE.sub("", reshaped_line)
-    masked, runs = _mask_ltr_runs(prepared)
-    visual = get_display(masked, base_dir="R")
+    # Explicit RTL paragraph direction (dir="rtl"): RLM prefix + base_dir="R".
+    masked, runs = _mask_ltr_runs(reshaped_line)
+    prepared = "\u200f" + _BIDI_STRIP_RE.sub("", masked)
+    visual = get_display(prepared, base_dir="R")
     for index, run in enumerate(runs):
         visual = visual.replace(chr(_LTR_MASK_BASE + index), run)
     cleaned = _BIDI_STRIP_RE.sub("", visual)
@@ -1888,7 +1913,7 @@ def story(pad_final: bool = False) -> list:
     copyright_groups = [
         ("First Oxford Heritage proof edition, December 2026.",
          "Edisi Pruf Oxford Heritage Pertama, Disember 2026.",
-         "الطبعة التجريبية الأولى من أوكسفورد هيريتاج، ديسمبر 2026."),
+         "الطبعة التجريبية الأولى من أوكسفورد هيريتاج، كانون الأول 2026."),
         ("Text © Ethelred Fernsby, 2026. Cover and interior design © Fern & Spoke Press.",
          "Teks © Ethelred Fernsby, 2026. Reka bentuk kulit dan dalaman © Fern & Spoke Press.",
          "النص © إيثيلريد فيرنزبي، 2026. تصميم الغلاف والتصميم الداخلي © دار فيرن آند سبوك للنشر"),
@@ -1896,7 +1921,7 @@ def story(pad_final: bool = False) -> list:
          "Semua tempat dalam buku ni memang wujud, dan orangnya pun wujud. Ada beberapa nama ditukar untuk menjaga privasi.",
          "كل الأماكن المذكورة هون حقيقية، والناس اللي فيها كمان. بس غيّرنا كم اسم حفاظاً على الخصوصية."),
         ("Set in Georgia. Printed on the road, which is why the pages smell faintly of chain oil.",
-         "Ditaip menggunakan fon Georgia. Dicetak tepi jalan, sebab tu muka surat dia ada bau-bau minyak rantai basikal sikit.",
+         "Ditaip menggunakan fon Georgia. Dicetak di tepi jalan, sebab itulah halaman-halamannya berbau sedikit minyak rantai basikal.",
          "مكتوب بخط جورجيا، وانطبع عالطريق، عشان هيك ريحة الصفحات شوية زيت جنزير."),
         ("A catalogue record for this book is available from the British Library.",
          "Rekod katalog buku ni ada di British Library.",
@@ -1919,8 +1944,8 @@ def story(pad_final: bool = False) -> list:
         Paragraph("Peta ialah janji.<br/>Jalan ialah apa yang berlaku selepasnya.", styles["epigraph"]),
         ArabicParagraph("الخريطة وعد.\nوالطريق هو اللي بيصير بعدها.", styles["arabic_epigraph"]),
         Paragraph("— Crispin Fernsby, in a kitchen, with cake on his hands", styles["epigraph_attr"]),
-        ArabicParagraph("— كريسبن فيرنزبي، بالمطبخ، وإيديه فيها كيك", styles["arabic_epigraph_attr"]),
-        Paragraph("— Crispin Fernsby, di dapur, dengan kek di tangannya", styles["epigraph_attr"]),
+        ArabicParagraph("— كريسبن فيرنزبي، بالمطبخ، وعلى إيديه كيك", styles["arabic_epigraph_attr"]),
+        Paragraph("— Crispin Fernsby, di dapur, dengan kek pada tangannya", styles["epigraph_attr"]),
         Spacer(1, 0.14 * inch),
         OxfordChapterRule(span=90),
         PageBreak(),
